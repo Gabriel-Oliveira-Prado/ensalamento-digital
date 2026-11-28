@@ -13,6 +13,7 @@ from rest_framework.exceptions import (
 )
 from rest_framework.views import exception_handler
 from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework.exceptions import APIException
 
 # Mensagens padrão para cada tipo de erro.
 MENSAGENS_ERRO = {
@@ -183,3 +184,17 @@ def custom_exception_handler(exc, context):
     response.data = resposta_padronizada
 
     return response
+
+class ConflitoEnsalamento(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "conflito_ensalamento"
+
+    def __init__(self, erro, detalhe, **informacoes_adicionais):
+        dados = {
+            "erro": erro,
+            "detalhe": detalhe,
+            **informacoes_adicionais,
+        }
+
+        super().__init__(detail=dados, code=self.default_code)
+

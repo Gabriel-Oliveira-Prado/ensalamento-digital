@@ -1065,10 +1065,10 @@ class AlocacaoCrudTests(TestCase):
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
         )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_sala",
         )
 
@@ -1097,11 +1097,11 @@ class AlocacaoCrudTests(TestCase):
         )
 
         self.assertEqual(
-            resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
+        resposta.status_code,
+        status.HTTP_409_CONFLICT,
+    )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_professor",
         )
 
@@ -1138,10 +1138,10 @@ class AlocacaoCrudTests(TestCase):
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
         )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_turma",
         )
 
@@ -1369,7 +1369,10 @@ class TrocaHistoricoPainelTests(TestCase):
             format="json",
         )
 
-        self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_409_CONFLICT,
+        )
         self.alocacao.refresh_from_db()
         self.assertEqual(self.alocacao.sala, self.sala_a)
         self.assertEqual(Historico.objects.count(), 0)
