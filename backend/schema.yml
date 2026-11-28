@@ -17,20 +17,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/LoginTokenObtainPair'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/LoginTokenObtainPair'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/LoginTokenObtainPair'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenObtainPair'
+                $ref: '#/components/schemas/LoginTokenObtainPair'
           description: ''
   /api/auth/token/refresh/:
     post:
@@ -44,20 +44,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/RenovarToken'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/RenovarToken'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/RenovarToken'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenRefresh'
+                $ref: '#/components/schemas/RenovarToken'
           description: ''
   /api/ensalamento/alocacoes/:
     get:
@@ -105,7 +105,29 @@ paths:
                 $ref: '#/components/schemas/Alocacao'
           description: ''
         '400':
-          description: Dados inválidos ou conflito de ensalamento.
+          description: Dados inválidos ou recursos insuficientes.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroConflito'
+              examples:
+                ConflitoDeSala:
+                  value:
+                    erro: conflito_sala
+                    detalhe: A sala já está ocupada nesse horário.
+                  summary: Conflito de sala
+                ConflitoDeProfessor:
+                  value:
+                    erro: conflito_professor
+                    detalhe: O professor já possui uma aula nesse horário.
+                  summary: Conflito de professor
+                ConflitoDeTurma:
+                  value:
+                    erro: conflito_turma
+                    detalhe: A turma já possui uma aula nesse horário.
+                  summary: Conflito de turma
+          description: Conflito de sala, professor ou turma.
   /api/ensalamento/alocacoes/{id}/:
     get:
       operationId: ensalamento_alocacoes_retrieve
@@ -151,12 +173,12 @@ paths:
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '409':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Alocacao'
-          description: ''
+                $ref: '#/components/schemas/ErroConflito'
+          description: A alteração gera conflito de alocação.
     patch:
       operationId: ensalamento_alocacoes_partial_update
       parameters:
@@ -181,12 +203,12 @@ paths:
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '409':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Alocacao'
-          description: ''
+                $ref: '#/components/schemas/ErroConflito'
+          description: A alteração gera conflito de alocação.
     delete:
       operationId: ensalamento_alocacoes_destroy
       parameters:
@@ -234,9 +256,152 @@ paths:
         '200':
           description: Alocação atualizada e histórico registrado.
         '400':
-          description: Dados inválidos ou conflito de ensalamento.
+          description: Dados inválidos ou motivo da troca não informado.
         '404':
           description: Alocação não encontrada.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroConflito'
+          description: A nova sala, horário, professor ou turma gera conflito.
+  /api/ensalamento/coordenadores/:
+    get:
+      operationId: ensalamento_coordenadores_list
+      tags:
+      - Coordenadores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Coordenador'
+          description: ''
+    post:
+      operationId: ensalamento_coordenadores_create
+      tags:
+      - Coordenadores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+  /api/ensalamento/coordenadores/{id}/:
+    get:
+      operationId: ensalamento_coordenadores_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+    put:
+      operationId: ensalamento_coordenadores_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+    patch:
+      operationId: ensalamento_coordenadores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCoordenador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCoordenador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCoordenador'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+    delete:
+      operationId: ensalamento_coordenadores_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/ensalamento/disciplinas/:
     get:
       operationId: ensalamento_disciplinas_list
@@ -692,6 +857,143 @@ paths:
         required: true
       tags:
       - Relacionamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ensalamento/professores/:
+    get:
+      operationId: ensalamento_professores_list
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Professor'
+          description: ''
+    post:
+      operationId: ensalamento_professores_create
+      tags:
+      - Professores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Professor'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+  /api/ensalamento/professores/{id}/:
+    get:
+      operationId: ensalamento_professores_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+    put:
+      operationId: ensalamento_professores_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Professor'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+    patch:
+      operationId: ensalamento_professores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfessor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfessor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfessor'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+    delete:
+      operationId: ensalamento_professores_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
       security:
       - jwtAuth: []
       responses:
@@ -1426,6 +1728,21 @@ components:
       - professor
       - sala
       - turma
+    Coordenador:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        usuario:
+          type: integer
+      required:
+      - id
+      - nome
+      - usuario
     Disciplina:
       type: object
       properties:
@@ -1438,6 +1755,16 @@ components:
       required:
       - id
       - nome
+    ErroConflito:
+      type: object
+      properties:
+        erro:
+          type: string
+        detalhe:
+          type: string
+      required:
+      - detalhe
+      - erro
     Historico:
       type: object
       properties:
@@ -1492,6 +1819,19 @@ components:
       - hora_fim
       - hora_inicio
       - id
+    LoginTokenObtainPair:
+      type: object
+      description: Personaliza as mensagens de erro do login JWT.
+      properties:
+        email:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - email
+      - password
     NecessitaDe:
       type: object
       properties:
@@ -1573,6 +1913,17 @@ components:
           type: string
           nullable: true
           readOnly: true
+    PatchedCoordenador:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        usuario:
+          type: integer
     PatchedDisciplina:
       type: object
       properties:
@@ -1597,6 +1948,22 @@ components:
         hora_fim:
           type: string
           format: time
+    PatchedProfessor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        matricula:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        usuario:
+          type: integer
     PatchedRecurso:
       type: object
       properties:
@@ -1695,6 +2062,27 @@ components:
       - id
       - recurso
       - sala
+    Professor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        matricula:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        usuario:
+          type: integer
+      required:
+      - id
+      - matricula
+      - nome
+      - usuario
     Recurso:
       type: object
       properties:
@@ -1707,6 +2095,18 @@ components:
       required:
       - id
       - nome
+    RenovarToken:
+      type: object
+      description: Personaliza as mensagens de erro da renovação do token JWT.
+      properties:
+        refresh:
+          type: string
+        access:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
     Sala:
       type: object
       properties:
@@ -1779,38 +2179,6 @@ components:
         * `PROFESSOR` - Professor
         * `COORDENADOR` - Coordenador
         * `ADMINISTRADOR` - Administrador
-    TokenObtainPair:
-      type: object
-      properties:
-        email:
-          type: string
-          writeOnly: true
-        password:
-          type: string
-          writeOnly: true
-        access:
-          type: string
-          readOnly: true
-        refresh:
-          type: string
-          readOnly: true
-      required:
-      - access
-      - email
-      - password
-      - refresh
-    TokenRefresh:
-      type: object
-      properties:
-        access:
-          type: string
-          readOnly: true
-        refresh:
-          type: string
-          writeOnly: true
-      required:
-      - access
-      - refresh
     TrocaAlocacao:
       type: object
       properties:

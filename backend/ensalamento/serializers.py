@@ -20,6 +20,11 @@ from .models import (
 )
 
 
+class ErroConflitoSerializer(serializers.Serializer):
+    erro = serializers.CharField()
+    detalhe = serializers.CharField()
+
+
 class RecursoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Recurso
