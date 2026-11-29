@@ -1,11 +1,8 @@
-import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Separator } from "@/components/ui/separator";
 import { usePageHeaderStore } from "@/stores/header.store";
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
-
-type ApiRecord = { id: number } & Record<string, string | number>;
+import { Link, Outlet } from "react-router-dom";
 
 type FieldConfig = {
     name: string;
@@ -21,6 +18,12 @@ type EntityConfig = {
 };
 
 const entities: EntityConfig[] = [
+    {
+        key: "blocos",
+        label: "Blocos",
+        endpoint: "/blocos",
+        fields: [{ name: "nome", label: "Nome" }],
+    },
     {
         key: "recursos",
         label: "Recursos",
@@ -90,14 +93,14 @@ export function RegisterPage() {
                 {entities.map((item) => {
                     const isActive = selectedKey === item.key;
                     return (
-                        <Button
-                            className="text-apoio data-[active=true]:border-b-green-nassau data-[active=true]:text-black-nassau rounded-none border-b-4 border-b-transparent px-8 hover:bg-transparent data-[active=true]:font-bold"
+                        <Link
+                            to={item.endpoint}
+                            className="text-apoio data-[active=true]:border-b-green-nassau data-[active=true]:text-black-nassau rounded-none border-b-4 border-b-transparent px-8 text-sm hover:bg-transparent data-[active=true]:font-bold"
                             data-active={isActive}
-                            variant="ghost"
                             onClick={() => handleClick(item)}
                         >
                             {item.label}
-                        </Button>
+                        </Link>
                     );
                 })}
             </ButtonGroup>

@@ -4,10 +4,10 @@ import { AuthLayout } from "./layouts/auth.layout";
 import { DashboardLayout } from "./layouts/dashboard.layout";
 import { RootLayout } from "./layouts/root.layout";
 import { LoginPage } from "./pages/admin/auth/login.page";
+import { HistoryPage } from "./pages/admin/history.page";
 import { HomePage } from "./pages/admin/home.page";
 import { RegisterPage } from "./pages/admin/register.page";
 import { RequestPage } from "./pages/admin/request.page";
-import { HistoryPage } from "./pages/admin/history.page";
 import { PainelTvPage } from "./pages/tv/painel.page";
 
 export const router = createBrowserRouter([
@@ -35,6 +35,11 @@ export const router = createBrowserRouter([
                                     {
                                         path: "cadastros",
                                         element: <RegisterPage />,
+                                        children: [
+                                            {
+                                                path: "blocos",
+                                            },
+                                        ],
                                     },
                                     {
                                         path: "solicitacoes",
