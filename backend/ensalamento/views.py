@@ -1,3 +1,4 @@
+
 from datetime import date, timedelta
 
 from contas.models import Usuario
@@ -21,8 +22,6 @@ from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-
 
 from .models import (
     Alocacao,
@@ -73,6 +72,9 @@ from .serializers import (
     SalaCursoSerializer,
     TrocaRespostaSerializer,
     ErroDataPainelSerializer,
+    DispositivoRegistroSerializer,
+    SalasLivresResponseSerializer,
+    NotificacaoLidaResponseSerializer,
 )
 
 from .services.firebase import enviar_notificacao_push
@@ -432,7 +434,8 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
             description="Dados inválidos ou motivo da troca não informado.",
         ),
         404: OpenApiResponse(
-            response=ErroApiSerializer, description="Alocação não encontrada."
+            response=ErroApiSerializer,
+            description="Alocação não encontrada.",
         ),
         409: OpenApiResponse(
             response=ErroConflitoSerializer,
@@ -499,6 +502,7 @@ class AlocacaoTrocaView(APIView):
                 )
             except Exception:
                 import logging
+
                 logging.exception("Falha ao enviar notificação push.")
 
         return Response(
@@ -651,6 +655,8 @@ class PainelView(APIView):
 # ============================================================
 # PROFESSORES
 # ============================================================
+
+
 @extend_schema(tags=["Professores"])
 class ProfessorListCreateView(generics.ListCreateAPIView):
     queryset = Professor.objects.all().order_by("nome")
@@ -664,10 +670,59 @@ class ProfessorDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ProfessorSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
+
 # ============================================================
 # CONSULTA DE SALAS LIVRES
 # ============================================================
 
+
+@extend_schema(
+    tags=["Salas"],
+    summary="Consulta salas disponíveis em determinado horário",
+    parameters=[
+        OpenApiParameter(
+            name="data",
+            type=OpenApiTypes.DATE,
+            location=OpenApiParameter.QUERY,
+            required=True,
+            description="Data da consulta no formato AAAA-MM-DD.",
+        ),
+        OpenApiParameter(
+            name="hora_inicio",
+            type=OpenApiTypes.STR,
+            location=OpenApiParameter.QUERY,
+            required=True,
+            description="Horário inicial no formato HH:MM.",
+        ),
+        OpenApiParameter(
+            name="hora_fim",
+            type=OpenApiTypes.STR,
+            location=OpenApiParameter.QUERY,
+            required=True,
+            description="Horário final no formato HH:MM.",
+        ),
+        OpenApiParameter(
+            name="capacidade_minima",
+            type=OpenApiTypes.INT,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            description="Capacidade mínima da sala.",
+        ),
+        OpenApiParameter(
+            name="tipo",
+            type=OpenApiTypes.STR,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            description="Tipo da sala.",
+        ),
+    ],
+    responses={
+        200: SalasLivresResponseSerializer,
+        400: OpenApiResponse(
+            description="Parâmetros inválidos ou ausentes.",
+        ),
+    },
+)
 class SalasLivresView(APIView):
     permission_classes = [PodeConsultarGerenciarSalas]
 
@@ -769,6 +824,7 @@ class SalasLivresView(APIView):
             "salas": SalaSerializer(salas_livres, many=True).data,
         })
 
+
 # ============================================================
 # CONSULTAS DO PROFESSOR
 # ============================================================
@@ -820,6 +876,7 @@ class MinhasAulasSemanaView(generics.ListAPIView):
         for deslocamento in range(7):
             dia = inicio_semana + timedelta(days=deslocamento)
             condicao |= Q(horario__dia_semana=dia.isoweekday()) & semestre_na_data(dia)
+
         aulas = Alocacao.objects.filter(condicao)
 
         if usuario.tipo == Usuario.TipoUsuario.PROFESSOR:
@@ -854,11 +911,25 @@ class CoordenadorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Coordenador.objects.all()
     serializer_class = CoordenadorSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
-    
+
+
 # ============================================================
-# NOTIFICACOES E DISPOSITIVOS
+# NOTIFICAÇÕES E DISPOSITIVOS
 # ============================================================
 
+
+@extend_schema(
+    tags=["Notificações"],
+    summary="Registra um dispositivo para receber notificações",
+    request=DispositivoRegistroSerializer,
+    responses={
+        200: DispositivoSerializer,
+        201: DispositivoSerializer,
+        400: OpenApiResponse(
+            description="Token do dispositivo obrigatório.",
+        ),
+    },
+)
 class DispositivoView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -895,6 +966,16 @@ class NotificacaoListView(generics.ListAPIView):
         )
 
 
+@extend_schema(
+    tags=["Notificações"],
+    summary="Marca uma notificação como lida",
+    responses={
+        200: NotificacaoLidaResponseSerializer,
+        404: OpenApiResponse(
+            description="Notificação não encontrada.",
+        ),
+    },
+)
 class NotificacaoLidaView(APIView):
     permission_classes = [IsAuthenticated]
 
