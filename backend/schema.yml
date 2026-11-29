@@ -999,6 +999,40 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/professores/minhas-aulas/dia/:
+    get:
+      operationId: ensalamento_professores_minhas_aulas_dia_list
+      summary: Consulta as aulas do dia
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MinhasAulas'
+          description: ''
+  /api/ensalamento/professores/minhas-aulas/semana/:
+    get:
+      operationId: ensalamento_professores_minhas_aulas_semana_list
+      summary: Consulta as aulas da semana
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MinhasAulas'
+          description: ''
   /api/ensalamento/recursos/:
     get:
       operationId: ensalamento_recursos_list
@@ -1832,6 +1866,45 @@ components:
       required:
       - email
       - password
+    MinhasAulas:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        professor:
+          type: string
+          readOnly: true
+        disciplina:
+          type: string
+          readOnly: true
+        sala:
+          type: string
+          readOnly: true
+        turma:
+          type: integer
+          readOnly: true
+        dia:
+          type: string
+          format: date
+          readOnly: true
+        hora_inicio:
+          type: string
+          format: time
+          readOnly: true
+        hora_fim:
+          type: string
+          format: time
+          readOnly: true
+      required:
+      - dia
+      - disciplina
+      - hora_fim
+      - hora_inicio
+      - id
+      - professor
+      - sala
+      - turma
     NecessitaDe:
       type: object
       properties:
@@ -1959,9 +2032,8 @@ components:
           maxLength: 150
         matricula:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         usuario:
           type: integer
     PatchedRecurso:
@@ -1984,9 +2056,8 @@ components:
           maxLength: 100
         capacidade:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         tipo:
           type: string
           maxLength: 100
@@ -1998,14 +2069,12 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         periodo:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         data_inicio:
           type: string
           format: date
@@ -2020,9 +2089,8 @@ components:
           readOnly: true
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         semestre:
           type: integer
     PatchedUsuario:
@@ -2073,9 +2141,8 @@ components:
           maxLength: 150
         matricula:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         usuario:
           type: integer
       required:
@@ -2118,9 +2185,8 @@ components:
           maxLength: 100
         capacidade:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         tipo:
           type: string
           maxLength: 100
@@ -2137,14 +2203,12 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         periodo:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         data_inicio:
           type: string
           format: date
@@ -2199,9 +2263,8 @@ components:
           readOnly: true
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         semestre:
           type: integer
       required:
