@@ -81,30 +81,48 @@ class SchemaAwareOperation(Operation):
         canonical = _canonical_schema(connection)
         table_names = set(connection.introspection.table_names())
 
+        
         if operation.__class__.__name__ in _RETAINED_OPERATIONS:
-            if (
-                operation.__class__.__name__ == "RemoveField"
-                and connection.vendor == "sqlite"
-                and operation.model_name == "horario"
-                and operation.name == "dia"
-            ):
+            if operation.__class__.__name__ == "RemoveField":
                 model = from_state.apps.get_model(
                     app_label,
                     operation.model_name,
                 )
-                if model._meta.db_table in table_names:
-                    field = model._meta.get_field(operation.name)
-                    if field.column in _column_names(
-                        connection,
-                        model._meta.db_table,
-                    ):
+                field = model._meta.get_field(operation.name)
+
+                # Relacionamentos M2M removidos do modelo também precisam
+                # ter suas tabelas intermediárias removidas do banco.
+                if field.many_to_many:
+                    through_table = field.remote_field.through._meta.db_table
+
+                    if through_table in table_names:
                         operation.database_forwards(
                             app_label,
                             schema_editor,
                             from_state,
                             to_state,
                         )
+
+                # Mantém o tratamento especial já existente para SQLite.
+                elif (
+                    connection.vendor == "sqlite"
+                    and operation.model_name == "horario"
+                    and operation.name == "dia"
+                ):
+                    if model._meta.db_table in table_names:
+                        if field.column in _column_names(
+                            connection,
+                            model._meta.db_table,
+                        ):
+                            operation.database_forwards(
+                                app_label,
+                                schema_editor,
+                                from_state,
+                                to_state,
+                            )
+
             return
+
 
         model_name = getattr(operation, "model_name", None)
         if (
