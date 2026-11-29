@@ -660,3 +660,17 @@ class NotificacaoSerializer(serializers.ModelSerializer):
             "lida",
             "criada_em",
         ]
+class DispositivoRegistroSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=255)
+
+
+class SalasLivresResponseSerializer(serializers.Serializer):
+    data = serializers.DateField()
+    hora_inicio = serializers.CharField()
+    hora_fim = serializers.CharField()
+    total_salas_livres = serializers.IntegerField()
+    salas = SalaSerializer(many=True)
+
+
+class NotificacaoLidaResponseSerializer(serializers.Serializer):
+    mensagem = serializers.CharField()
