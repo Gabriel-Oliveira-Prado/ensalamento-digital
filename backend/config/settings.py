@@ -162,6 +162,7 @@ MAILERS = {
 
 
 # Django REST Framework
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -170,7 +171,11 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+
+    # Tratamento centralizado de erros da API.
+    "EXCEPTION_HANDLER": "config.exceptions.custom_exception_handler",
 }
+
 
 # drf-spectacular
 SPECTACULAR_SETTINGS = {
