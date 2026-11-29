@@ -1,4 +1,3 @@
-
 from rest_framework import status
 from rest_framework.exceptions import (
     AuthenticationFailed,
@@ -14,6 +13,7 @@ from rest_framework.exceptions import (
 from rest_framework.views import exception_handler
 from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework.exceptions import APIException
+from django.db import IntegrityError, OperationalError
 
 # Mensagens padrão para cada tipo de erro.
 MENSAGENS_ERRO = {
@@ -64,6 +64,31 @@ def custom_exception_handler(exc, context):
     o formato { "erro": "...", "detalhe": "..." }.
     """
 
+    if isinstance(exc, OperationalError) and getattr(
+        exc.__cause__, "sqlstate", None
+    ) in {"40P01", "40001"}:
+        exc = ConflitoEnsalamento(
+            "conflito_concorrencia",
+            "Outra alteração ocorreu ao mesmo tempo. Atualize os dados e tente novamente.",
+        )
+
+    if isinstance(exc, IntegrityError):
+        nome = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        conflitos = {
+            "uq_sala_horario": "sala",
+            "ex_sala_sobreposicao": "sala",
+            "uq_prof_horario": "professor",
+            "ex_professor_sobreposicao": "professor",
+            "uq_turma_horario": "turma",
+            "ex_turma_sobreposicao": "turma",
+        }
+        if nome in conflitos:
+            recurso = conflitos[nome]
+            exc = ConflitoEnsalamento(
+                f"conflito_{recurso}",
+                "A alocação conflita com outra aula no mesmo semestre.",
+            )
+
     # Primeiro, utiliza o tratamento padrão do DRF.
     response = exception_handler(exc, context)
 
@@ -80,9 +105,14 @@ def custom_exception_handler(exc, context):
         "detalhe",
     }.issubset(dados.keys()):
 
+        def mensagem(valor):
+            if isinstance(valor, list) and len(valor) == 1:
+                valor = valor[0]
+            return str(valor)
+
         resposta_padronizada = {
-            "erro": str(dados["erro"]),
-            "detalhe": str(dados["detalhe"]),
+            "erro": mensagem(dados["erro"]),
+            "detalhe": mensagem(dados["detalhe"]),
         }
 
         # Preserva informações adicionais, se existirem.
@@ -105,28 +135,21 @@ def custom_exception_handler(exc, context):
     # Mensagens específicas para exceções conhecidas.
     if isinstance(exc, NotAuthenticated):
         erro = "autenticacao_necessaria"
-        mensagem = (
-            "Você precisa estar autenticado para realizar esta operação."
-        )
+        mensagem = "Você precisa estar autenticado para realizar esta operação."
 
     elif isinstance(exc, InvalidToken):
         erro = "token_invalido"
-        mensagem = (
-            "O token de renovação é inválido ou expirou. "
-            "Faça login novamente."
-        )
+        mensagem = "O token de renovação é inválido ou expirou. Faça login novamente."
 
     elif isinstance(exc, AuthenticationFailed):
         erro = "autenticacao_falhou"
         mensagem = (
             "Não foi possível autenticar. Verifique suas credenciais "
             "ou faça login novamente."
-    )
+        )
     elif isinstance(exc, PermissionDenied):
         erro = "permissao_negada"
-        mensagem = (
-            "Você não tem permissão para realizar esta operação."
-        )
+        mensagem = "Você não tem permissão para realizar esta operação."
 
     elif isinstance(exc, NotFound):
         erro = "recurso_nao_encontrado"
@@ -143,8 +166,7 @@ def custom_exception_handler(exc, context):
     elif isinstance(exc, Throttled):
         erro = "muitas_requisicoes"
         mensagem = (
-            "Muitas solicitações foram realizadas. "
-            "Aguarde antes de tentar novamente."
+            "Muitas solicitações foram realizadas. Aguarde antes de tentar novamente."
         )
 
     elif isinstance(exc, ParseError):
@@ -156,9 +178,7 @@ def custom_exception_handler(exc, context):
 
     elif isinstance(exc, ValidationError):
         erro = "dados_invalidos"
-        mensagem = (
-            "Um ou mais campos possuem informações inválidas."
-        )
+        mensagem = "Um ou mais campos possuem informações inválidas."
 
     resposta_padronizada = {
         "erro": erro,
@@ -167,11 +187,7 @@ def custom_exception_handler(exc, context):
 
     # Preserva os erros individuais dos campos.
     if isinstance(dados, dict):
-        campos = {
-            chave: valor
-            for chave, valor in dados.items()
-            if chave != "detail"
-        }
+        campos = {chave: valor for chave, valor in dados.items() if chave != "detail"}
 
         if campos:
             resposta_padronizada["campos"] = campos
@@ -185,6 +201,7 @@ def custom_exception_handler(exc, context):
 
     return response
 
+
 class ConflitoEnsalamento(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "conflito_ensalamento"
@@ -197,4 +214,3 @@ class ConflitoEnsalamento(APIException):
         }
 
         super().__init__(detail=dados, code=self.default_code)
-

@@ -7,5 +7,5 @@ class SemestreDTO:
     id: int
     ano: int
     periodo: int
-    data_inicio: date
-    data_fim: date
+    data_inicio: date | None
+    data_fim: date | None

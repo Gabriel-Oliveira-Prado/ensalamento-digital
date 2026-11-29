@@ -15,8 +15,8 @@ No PowerShell, entre na pasta `backend` e crie o ambiente virtual:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-cd backend
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
 ## Banco PostgreSQL
@@ -40,7 +40,7 @@ $env:POSTGRES_HOST="127.0.0.1"
 $env:POSTGRES_PORT="5432"
 ```
 
-O arquivo `.env.example` lista todas as variáveis aceitas. Ele é apenas uma referência: configure as variáveis no terminal, na IDE ou no serviço de hospedagem.
+O arquivo `.env.example` lista as variáveis do banco e da chave do Django. O projeto carrega o arquivo `.env` da pasta backend; variáveis já definidas no ambiente têm precedência.
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
@@ -84,6 +84,7 @@ execute na pasta `backend`:
 
 ```powershell
 python manage.py spectacular --validate --file schema.yml
+```
 
 
 ## Testes
@@ -93,10 +94,14 @@ Para executar rapidamente a suíte com um banco SQLite temporário:
 ```powershell
 $env:DATABASE_ENGINE="sqlite"
 python manage.py check
-python manage.py test
+python manage.py test --settings=config.test_settings
 ```
 
 Para validar a integração com PostgreSQL, mantenha `DATABASE_ENGINE=postgresql`, configure o banco de teste e execute o mesmo comando de testes.
+
+O usuário de testes PostgreSQL precisa poder criar o banco de teste. A CI executa a suíte em PostgreSQL, incluindo concorrência. O SQLite pula os testes de exclusão/concorrência e não substitui essa validação.
+
+Veja [MIGRATIONS.md](MIGRATIONS.md) para atualizar bancos existentes, preparar dados legados, entender as diferenças intencionais em relação ao SQL e carregar uma demonstração com `python manage.py carregar_demo`. O [contrato do frontend](../docs/contrato-frontend.md) descreve os novos campos e as rotas.
 
 ## Rotas principais
 
