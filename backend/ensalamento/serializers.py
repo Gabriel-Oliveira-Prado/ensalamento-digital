@@ -1,4 +1,3 @@
-
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
@@ -19,12 +18,29 @@ from .models import (
     Sala,
     Semestre,
     Turma,
+    Curso,
+    SalaCurso,
 )
 
 
 class ErroConflitoSerializer(serializers.Serializer):
     erro = serializers.CharField()
     detalhe = serializers.CharField()
+
+
+class CursoSerializer(serializers.ModelSerializer):
+    def validate_sigla(self, value):
+        return value or None
+
+    class Meta:
+        model = Curso
+        fields = ["id", "nome", "sigla", "area"]
+
+
+class SalaCursoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SalaCurso
+        fields = ["id", "sala", "curso"]
 
 
 class RecursoSerializer(serializers.ModelSerializer):
@@ -36,46 +52,48 @@ class RecursoSerializer(serializers.ModelSerializer):
     def validate_nome(self, value):
         value = value.strip()
         if not value:
-            raise serializers.ValidationError(
-                "O nome do recurso não pode ficar vazio."
-            )
+            raise serializers.ValidationError("O nome do recurso não pode ficar vazio.")
         return value
 
 
 class SalaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Sala
-        fields = ["id", "nome", "capacidade", "tipo"]
+        fields = ["id", "nome", "capacidade", "tipo", "bloco", "andar", "ativa"]
         read_only_fields = ["id"]
 
     def validate_nome(self, value):
         value = value.strip()
         if not value:
-            raise serializers.ValidationError(
-                "O nome da sala não pode ficar vazio."
-            )
+            raise serializers.ValidationError("O nome da sala não pode ficar vazio.")
         return value
 
     def validate_tipo(self, value):
         value = value.strip()
         if not value:
-            raise serializers.ValidationError(
-                "O tipo da sala não pode ficar vazio."
-            )
+            raise serializers.ValidationError("O tipo da sala não pode ficar vazio.")
         return value
 
     def validate_capacidade(self, value):
         if value <= 0:
-            raise serializers.ValidationError(
-                "A capacidade deve ser maior que zero."
-            )
+            raise serializers.ValidationError("A capacidade deve ser maior que zero.")
         return value
 
 
 class DisciplinaSerializer(serializers.ModelSerializer):
+    def validate_codigo(self, value):
+        return value or None
+
+    def validate_carga_horaria(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError(
+                "A carga horária deve ser maior que zero."
+            )
+        return value
+
     class Meta:
         model = Disciplina
-        fields = ["id", "nome"]
+        fields = ["id", "nome", "curso", "codigo", "carga_horaria"]
         read_only_fields = ["id"]
 
     def validate_nome(self, value):
@@ -109,22 +127,25 @@ class SemestreSerializer(serializers.ModelSerializer):
             getattr(self.instance, "data_fim", None),
         )
 
-        if data_inicio and data_fim and data_fim <= data_inicio:
-            raise serializers.ValidationError({
-                "data_fim": "A data final deve ser posterior à inicial."
-            })
+        if data_inicio and data_fim and data_fim < data_inicio:
+            raise serializers.ValidationError(
+                {"data_fim": "A data final não pode ser anterior à inicial."}
+            )
 
         return attrs
 
 
 class TurmaSerializer(serializers.ModelSerializer):
+    periodo = serializers.IntegerField(min_value=1, max_value=12)
+    grupo = serializers.IntegerField(min_value=1, required=False)
+
     class Meta:
         model = Turma
-        fields = ["id", "qtd_aluno", "semestre"]
+        fields = ["id", "curso", "periodo", "turno", "qtd_aluno", "grupo"]
         read_only_fields = ["id"]
 
     def validate_qtd_aluno(self, value):
-        if value <= 0:
+        if value is not None and value < 0:
             raise serializers.ValidationError(
                 "A quantidade de alunos deve ser maior que zero."
             )
@@ -132,12 +153,21 @@ class TurmaSerializer(serializers.ModelSerializer):
 
 
 class HorarioSerializer(serializers.ModelSerializer):
+    dia_semana = serializers.IntegerField(min_value=1, max_value=6)
+
     class Meta:
         model = Horario
-        fields = ["id", "dia", "hora_inicio", "hora_fim"]
+        fields = ["id", "dia_semana", "hora_inicio", "hora_fim", "turno"]
         read_only_fields = ["id"]
 
     def validate(self, attrs):
+        if self.instance and Alocacao.objects.filter(horario=self.instance).exists():
+            if any(
+                getattr(self.instance, key) != value for key, value in attrs.items()
+            ):
+                raise serializers.ValidationError(
+                    "Horário utilizado por alocações: crie outro horário e use a rota de troca."
+                )
         hora_inicio = attrs.get(
             "hora_inicio",
             getattr(self.instance, "hora_inicio", None),
@@ -148,9 +178,9 @@ class HorarioSerializer(serializers.ModelSerializer):
         )
 
         if hora_inicio and hora_fim and hora_fim <= hora_inicio:
-            raise serializers.ValidationError({
-                "hora_fim": "A hora final deve ser posterior à inicial."
-            })
+            raise serializers.ValidationError(
+                {"hora_fim": "A hora final deve ser posterior à inicial."}
+            )
 
         return attrs
 
@@ -220,9 +250,12 @@ class NecessitaDeSerializer(serializers.ModelSerializer):
 
 
 class ProfessorSerializer(serializers.ModelSerializer):
+    def validate_email(self, value):
+        return value or None
+
     class Meta:
         model = Professor
-        fields = ["id", "nome", "matricula", "usuario"]
+        fields = ["id", "nome", "email", "usuario"]
         read_only_fields = ["id"]
 
     def validate_nome(self, value):
@@ -236,7 +269,7 @@ class ProfessorSerializer(serializers.ModelSerializer):
     def validate_usuario(self, usuario):
         from contas.models import Usuario
 
-        if usuario.tipo != Usuario.TipoUsuario.PROFESSOR:
+        if usuario is not None and usuario.tipo != Usuario.TipoUsuario.PROFESSOR:
             raise serializers.ValidationError(
                 "O usuário vinculado deve ter o tipo PROFESSOR."
             )
@@ -280,17 +313,22 @@ class AlocacaoSerializer(serializers.ModelSerializer):
             "turma",
             "disciplina",
             "coordenador",
+            "semestre",
             "aviso_capacidade",
         ]
         read_only_fields = ["id", "aviso_capacidade"]
+        # Conflitos são tratados abaixo com HTTP 409, incluindo sobreposições.
+        validators = []
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_aviso_capacidade(self, obj):
-        if obj.turma.qtd_aluno > obj.sala.capacidade:
-            return (
-                "A quantidade de alunos da turma é maior "
-                "que a capacidade da sala."
-            )
+        if (
+            obj.turma
+            and obj.sala
+            and obj.turma.qtd_aluno is not None
+            and obj.turma.qtd_aluno > obj.sala.capacidade
+        ):
+            return "A quantidade de alunos da turma é maior que a capacidade da sala."
 
         return None
 
@@ -319,22 +357,28 @@ class AlocacaoSerializer(serializers.ModelSerializer):
         # Alterações de sala/horário devem usar a rota específica,
         # que exige motivo e registra o histórico.
         if self.instance and not self.context.get("permitir_troca", False):
-            sala_alterada = (
-                "sala" in attrs and sala != self.instance.sala
-            )
-            horario_alterado = (
-                "horario" in attrs and horario != self.instance.horario
-            )
+            sala_alterada = "sala" in attrs and sala != self.instance.sala
+            horario_alterado = "horario" in attrs and horario != self.instance.horario
 
             if sala_alterada or horario_alterado:
-                raise serializers.ValidationError({
-                    "detail": (
-                        "Alterações de sala ou horário devem ser feitas "
-                        "pela rota /alocacoes/{id}/trocar/."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {
+                        "detail": (
+                            "Alterações de sala ou horário devem ser feitas "
+                            "pela rota /alocacoes/{id}/trocar/."
+                        )
+                    }
+                )
 
-        conflitos = Alocacao.objects.all()
+        semestre = attrs.get("semestre", getattr(self.instance, "semestre", None))
+        coordenador = attrs.get(
+            "coordenador", getattr(self.instance, "coordenador", None)
+        )
+        if coordenador and coordenador.tipo != "COORDENADOR":
+            raise serializers.ValidationError(
+                {"coordenador": "Informe o usuário de um coordenador."}
+            )
+        conflitos = Alocacao.objects.filter(semestre=semestre)
 
         if self.instance:
             conflitos = conflitos.exclude(pk=self.instance.pk)
@@ -342,7 +386,7 @@ class AlocacaoSerializer(serializers.ModelSerializer):
         if horario and sala:
             conflito = conflitos.filter(
                 sala=sala,
-                horario__dia=horario.dia,
+                horario__dia_semana=horario.dia_semana,
                 horario__hora_inicio__lt=horario.hora_fim,
                 horario__hora_fim__gt=horario.hora_inicio,
             ).exists()
@@ -356,7 +400,7 @@ class AlocacaoSerializer(serializers.ModelSerializer):
         if horario and professor:
             conflito = conflitos.filter(
                 professor=professor,
-                horario__dia=horario.dia,
+                horario__dia_semana=horario.dia_semana,
                 horario__hora_inicio__lt=horario.hora_fim,
                 horario__hora_fim__gt=horario.hora_inicio,
             ).exists()
@@ -370,7 +414,7 @@ class AlocacaoSerializer(serializers.ModelSerializer):
         if horario and turma:
             conflito = conflitos.filter(
                 turma=turma,
-                horario__dia=horario.dia,
+                horario__dia_semana=horario.dia_semana,
                 horario__hora_inicio__lt=horario.hora_fim,
                 horario__hora_fim__gt=horario.hora_inicio,
             ).exists()
@@ -383,34 +427,34 @@ class AlocacaoSerializer(serializers.ModelSerializer):
 
         if sala and disciplina:
             recursos_necessarios = set(
-                NecessitaDe.objects.filter(
-                    disciplina=disciplina
-                ).values_list("recurso_id", flat=True)
+                NecessitaDe.objects.filter(disciplina=disciplina).values_list(
+                    "recurso_id", flat=True
+                )
             )
 
             recursos_disponiveis = set(
-                Possui.objects.filter(
-                    sala=sala
-                ).values_list("recurso_id", flat=True)
+                Possui.objects.filter(sala=sala).values_list("recurso_id", flat=True)
             )
 
             recursos_ausentes = recursos_necessarios - recursos_disponiveis
 
             if recursos_ausentes:
                 nomes = list(
-                    Recurso.objects.filter(
-                        id__in=recursos_ausentes
-                    ).values_list("nome", flat=True)
+                    Recurso.objects.filter(id__in=recursos_ausentes).values_list(
+                        "nome", flat=True
+                    )
                 )
 
-                raise serializers.ValidationError({
-                    "erro": "recursos_insuficientes",
-                    "detalhe": (
-                        "A sala não possui todos os recursos "
-                        "necessários para esta disciplina."
-                    ),
-                    "recursos_ausentes": nomes,
-                })
+                raise serializers.ValidationError(
+                    {
+                        "erro": "recursos_insuficientes",
+                        "detalhe": (
+                            "A sala não possui todos os recursos "
+                            "necessários para esta disciplina."
+                        ),
+                        "recursos_ausentes": nomes,
+                    }
+                )
 
         return attrs
 
@@ -419,6 +463,7 @@ class TrocaAlocacaoSerializer(serializers.Serializer):
     sala = serializers.PrimaryKeyRelatedField(
         queryset=Sala.objects.all(),
         required=False,
+        allow_null=True,
     )
     horario = serializers.PrimaryKeyRelatedField(
         queryset=Horario.objects.all(),
@@ -429,9 +474,7 @@ class TrocaAlocacaoSerializer(serializers.Serializer):
     def validate_motivo(self, value):
         value = value.strip()
         if not value:
-            raise serializers.ValidationError(
-                "O motivo da troca é obrigatório."
-            )
+            raise serializers.ValidationError("O motivo da troca é obrigatório.")
         return value
 
     def validate(self, attrs):
@@ -450,10 +493,7 @@ class TrocaAlocacaoSerializer(serializers.Serializer):
         nova_sala = attrs.get("sala", alocacao.sala)
         novo_horario = attrs.get("horario", alocacao.horario)
 
-        if (
-            nova_sala == alocacao.sala
-            and novo_horario == alocacao.horario
-        ):
+        if nova_sala == alocacao.sala and novo_horario == alocacao.horario:
             raise serializers.ValidationError(
                 "A troca não altera a sala nem o horário."
             )
@@ -461,7 +501,7 @@ class TrocaAlocacaoSerializer(serializers.Serializer):
         validador = AlocacaoSerializer(
             instance=alocacao,
             data={
-                "sala": nova_sala.pk,
+                "sala": nova_sala.pk if nova_sala else None,
                 "horario": novo_horario.pk,
             },
             partial=True,
@@ -476,6 +516,7 @@ class HistoricoSerializer(serializers.ModelSerializer):
     sala = serializers.CharField(
         source="alocacao.sala.nome",
         read_only=True,
+        allow_null=True,
     )
     disciplina = serializers.CharField(
         source="alocacao.disciplina.nome",
@@ -490,10 +531,22 @@ class HistoricoSerializer(serializers.ModelSerializer):
             "motivo",
             "alocacao",
             "solicitacao_troca",
+            "usuario",
+            "sala_anterior",
+            "sala_nova",
             "sala",
             "disciplina",
         ]
         read_only_fields = fields
+
+
+class TrocaRespostaSerializer(serializers.Serializer):
+    alocacao = AlocacaoSerializer(read_only=True)
+    historico = HistoricoSerializer(read_only=True)
+
+
+class ErroDataPainelSerializer(serializers.Serializer):
+    detail = serializers.CharField()
 
 
 class MinhasAulasSerializer(serializers.ModelSerializer):
@@ -510,10 +563,11 @@ class MinhasAulasSerializer(serializers.ModelSerializer):
     sala = serializers.CharField(
         source="sala.nome",
         read_only=True,
+        allow_null=True,
     )
 
-    dia = serializers.DateField(
-        source="horario.dia",
+    dia_semana = serializers.IntegerField(
+        source="horario.dia_semana",
         read_only=True,
     )
 
@@ -535,24 +589,27 @@ class MinhasAulasSerializer(serializers.ModelSerializer):
             "disciplina",
             "sala",
             "turma",
-            "dia",
+            "dia_semana",
+            "semestre",
             "hora_inicio",
             "hora_fim",
         ]
         read_only_fields = fields
 
+
 # ============================================================
 # PAINEL
 # ============================================================
+
 
 class PainelAulaSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     hora_inicio = serializers.CharField()
     hora_fim = serializers.CharField()
-    sala = serializers.CharField()
+    sala = serializers.CharField(allow_null=True)
     disciplina = serializers.CharField()
     professor = serializers.CharField()
-    turma = serializers.CharField()
+    turma = serializers.CharField(allow_null=True)
     situacao = serializers.ChoiceField(
         choices=[
             "agendada",
