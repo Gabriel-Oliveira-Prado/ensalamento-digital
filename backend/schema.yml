@@ -2366,9 +2366,8 @@ components:
           maxLength: 20
         carga_horaria:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         recursos:
           type: array
@@ -2736,9 +2735,8 @@ components:
           maxLength: 20
         carga_horaria:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         recursos:
           type: array
@@ -2811,9 +2809,8 @@ components:
           maxLength: 20
         capacidade:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         ativa:
           type: boolean
         cursos:
@@ -2832,14 +2829,13 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 32767
+          minimum: -32768
         periodo:
           allOf:
           - $ref: '#/components/schemas/PeriodoEnum'
-          minimum: -9223372036854775808
-          maximum: 9223372036854775807
+          minimum: -32768
+          maximum: 32767
         data_inicio:
           type: string
           format: date
@@ -2864,9 +2860,8 @@ components:
           $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         grupo:
           type: integer
@@ -2980,9 +2975,8 @@ components:
           maxLength: 20
         capacidade:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         ativa:
           type: boolean
         cursos:
@@ -3047,14 +3041,13 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 32767
+          minimum: -32768
         periodo:
           allOf:
           - $ref: '#/components/schemas/PeriodoEnum'
-          minimum: -9223372036854775808
-          maximum: 9223372036854775807
+          minimum: -32768
+          maximum: 32767
         data_inicio:
           type: string
           format: date
@@ -3195,9 +3188,8 @@ components:
           $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         grupo:
           type: integer
