@@ -69,14 +69,13 @@ from .serializers import (
     ErroConflitoSerializer,
     DispositivoSerializer,
     NotificacaoSerializer,
-)
-
-from .services.firebase import enviar_notificacao_push
     CursoSerializer,
     SalaCursoSerializer,
     TrocaRespostaSerializer,
     ErroDataPainelSerializer,
 )
+
+from .services.firebase import enviar_notificacao_push
 
 
 def semestre_na_data(dia):
