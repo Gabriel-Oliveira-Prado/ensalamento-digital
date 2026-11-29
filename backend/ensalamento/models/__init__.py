@@ -31,3 +31,4 @@ __all__ = [
     "Curso",
     "SalaCurso",
 ]
+from .notificacao import Notificacao

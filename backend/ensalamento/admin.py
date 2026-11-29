@@ -16,6 +16,7 @@ from .models import (
     Historico,
     Curso,
     SalaCurso,
+    Notificacao,
 )
 
 
@@ -144,3 +145,9 @@ class HistoricoAdmin(admin.ModelAdmin):
     list_filter = ("data_alteracao",)
     search_fields = ("motivo",)
     ordering = ("-data_alteracao",)
+
+
+@admin.register(Notificacao)
+class NotificacaoAdmin(admin.ModelAdmin):
+    list_display = ("id", "destinatario", "tipo", "titulo", "lida", "criada_em")
+    list_filter = ("tipo", "lida")

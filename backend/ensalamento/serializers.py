@@ -10,6 +10,7 @@ from .models import (
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Possui,
     Professor,
     Recurso,
@@ -622,3 +623,34 @@ class PainelSerializer(serializers.Serializer):
     data = serializers.DateField()
     atualizado_em = serializers.DateTimeField()
     aulas = PainelAulaSerializer(many=True)
+
+    
+
+
+class NotificacaoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notificacao
+        fields = [
+            "id",
+            "tipo",
+            "titulo",
+            "mensagem",
+            "alocacao",
+            "lida",
+            "criada_em",
+        ]
+        read_only_fields = fields
+
+
+class NotificacoesRespostaSerializer(serializers.Serializer):
+    nao_lidas = serializers.IntegerField()
+    ultimo_id = serializers.IntegerField()
+    notificacoes = NotificacaoSerializer(many=True)
+
+
+class MarcarLidasSerializer(serializers.Serializer):
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        required=False,
+        allow_empty=False,
+    )
