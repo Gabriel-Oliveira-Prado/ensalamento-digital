@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from contas.models import Usuario
 
 from django.db import transaction
+from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -26,6 +27,7 @@ from .models import (
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Possui,
     Professor,
     Recurso,
@@ -34,6 +36,7 @@ from .models import (
     Turma,
 )
 
+from . import notificacoes
 from .permissions import (
     PodeConsultarGerenciarRecursos,
     PodeConsultarGerenciarSalas,
@@ -58,6 +61,9 @@ from .serializers import (
     PainelSerializer,
     MinhasAulasSerializer,
     ErroConflitoSerializer,
+    MarcarLidasSerializer,
+    NotificacaoSerializer,
+    NotificacoesRespostaSerializer,
 )
 
 # ============================================================
@@ -300,6 +306,14 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
     serializer_class = AlocacaoSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            alocacao = serializer.save()
+            notificacoes.notificar_alocacao_criada(
+                alocacao,
+                ator=self.request.user,
+            )
+
 
 @extend_schema(tags=["Alocações"])
 @extend_schema_view(
@@ -331,6 +345,24 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     ).all()
     serializer_class = AlocacaoSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            professor_anterior = serializer.instance.professor
+            alocacao = serializer.save()
+            notificacoes.notificar_alocacao_atualizada(
+                alocacao,
+                ator=self.request.user,
+                professor_anterior=professor_anterior,
+            )
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            notificacoes.notificar_alocacao_removida(
+                instance,
+                ator=self.request.user,
+            )
+            instance.delete()
 
 
 # ============================================================
@@ -395,6 +427,12 @@ class AlocacaoTrocaView(APIView):
                 alocacao=alocacao,
                 motivo=dados["motivo"],
                 data_alteracao=timezone.now(),
+            )
+
+            notificacoes.notificar_alocacao_trocada(
+                alocacao,
+                motivo=dados["motivo"],
+                ator=request.user,
             )
 
         return Response(
@@ -631,4 +669,75 @@ class CoordenadorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Coordenador.objects.all()
     serializer_class = CoordenadorSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
-    
+
+
+# ============================================================
+# NOTIFICAÇÕES (consumidas por polling)
+# ============================================================
+
+LIMITE_NOTIFICACOES = 50
+
+
+@extend_schema(
+    tags=["Notificações"],
+    summary="Lista as notificações do usuário autenticado",
+    description=(
+        "Feito para polling. Use ?desde=<id> para receber apenas as "
+        "notificações com id maior que o informado e ?nao_lidas=true para "
+        "filtrar as não lidas. Retorna no máximo "
+        f"{LIMITE_NOTIFICACOES} itens, das mais novas para as mais antigas."
+    ),
+    responses={200: NotificacoesRespostaSerializer},
+)
+class NotificacaoListView(APIView):
+    def get(self, request):
+        todas = Notificacao.objects.filter(destinatario=request.user)
+
+        queryset = todas
+        desde = request.query_params.get("desde")
+
+        if desde is not None:
+            if not desde.isdigit():
+                return Response(
+                    {"detail": "O parâmetro 'desde' deve ser um número inteiro."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            queryset = queryset.filter(id__gt=int(desde))
+
+        if request.query_params.get("nao_lidas", "").lower() in {"1", "true"}:
+            queryset = queryset.filter(lida=False)
+
+        itens = queryset.order_by("-id")[:LIMITE_NOTIFICACOES]
+
+        return Response({
+            "nao_lidas": todas.filter(lida=False).count(),
+            "ultimo_id": todas.aggregate(ultimo=Max("id"))["ultimo"] or 0,
+            "notificacoes": NotificacaoSerializer(itens, many=True).data,
+        })
+
+
+@extend_schema(
+    tags=["Notificações"],
+    summary="Marca notificações como lidas",
+    description=(
+        "Sem corpo (ou sem 'ids'), marca todas as notificações do usuário "
+        "como lidas. Com {\"ids\": [...]}, marca apenas as informadas."
+    ),
+    request=MarcarLidasSerializer,
+    responses={200: OpenApiResponse(description="Quantidade marcada.")},
+)
+class NotificacaoMarcarLidasView(APIView):
+    def post(self, request):
+        serializer = MarcarLidasSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        queryset = Notificacao.objects.filter(
+            destinatario=request.user,
+            lida=False,
+        )
+
+        ids = serializer.validated_data.get("ids")
+        if ids is not None:
+            queryset = queryset.filter(id__in=ids)
+
+        return Response({"marcadas": queryset.update(lida=True)})

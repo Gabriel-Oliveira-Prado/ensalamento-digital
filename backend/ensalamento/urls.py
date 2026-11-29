@@ -14,6 +14,8 @@ from .views import (
     HorarioListCreateView,
     NecessitaDeDetailView,
     NecessitaDeListCreateView,
+    NotificacaoListView,
+    NotificacaoMarcarLidasView,
     PainelView,
     PossuiDetailView,
     PossuiListCreateView,
@@ -186,6 +188,18 @@ urlpatterns = [
         "coordenadores/<int:pk>/",
         CoordenadorDetailView.as_view(),
         name="coordenador-detail",
+    ),
+
+    # Notificações (polling)
+    path(
+        "notificacoes/",
+        NotificacaoListView.as_view(),
+        name="notificacao-list",
+    ),
+    path(
+        "notificacoes/marcar-lidas/",
+        NotificacaoMarcarLidasView.as_view(),
+        name="notificacao-marcar-lidas",
     ),
 
     # Painel público

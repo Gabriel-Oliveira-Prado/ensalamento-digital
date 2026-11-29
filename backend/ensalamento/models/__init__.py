@@ -11,3 +11,4 @@ from .coordenador import Coordenador
 from .alocacao import Alocacao
 from .solicitacao_troca import SolicitacaoTroca
 from .historico import Historico
+from .notificacao import Notificacao
