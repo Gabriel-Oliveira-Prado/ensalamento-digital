@@ -12,28 +12,14 @@ class UsuarioAdmin(UserAdmin):
     add_form = UsuarioCreationForm
 
     ordering = ("email",)
-    list_display = ("email", "tipo", "is_staff", "is_active")
-    search_fields = ("email", "first_name", "last_name")
+    list_display = ("email", "nome", "tipo", "is_staff", "is_active")
+    search_fields = ("email", "nome", "matricula")
+    list_filter = ("tipo",)
+    filter_horizontal = ()
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        (
-            "Informações pessoais",
-            {"fields": ("nome", "matricula", "first_name", "last_name", "tipo")},
-        ),
-        (
-            "Permissões",
-            {
-                "fields": (
-                    "is_active",
-                    "is_staff",
-                    "is_superuser",
-                    "groups",
-                    "user_permissions",
-                )
-            },
-        ),
-        ("Datas", {"fields": ("last_login", "date_joined")}),
+        ("Informações pessoais", {"fields": ("nome", "matricula", "tipo")}),
     )
 
     add_fieldsets = (
@@ -43,11 +29,11 @@ class UsuarioAdmin(UserAdmin):
                 "classes": ("wide",),
                 "fields": (
                     "email",
+                    "nome",
+                    "matricula",
                     "tipo",
                     "password1",
                     "password2",
-                    "is_staff",
-                    "is_active",
                 ),
             },
         ),

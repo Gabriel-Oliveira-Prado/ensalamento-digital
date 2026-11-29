@@ -1,5 +1,10 @@
 from django.urls import path
 
+from .sprint4_views import (
+    SolicitacaoTrocaListCreateView,
+    SolicitacaoTrocaDecisaoView,
+)
+
 from .views import (
     CursoListCreateView,
     CursoDetailView,
@@ -40,13 +45,23 @@ from .views import (
 
 
 urlpatterns = [
-    path("cursos/", CursoListCreateView.as_view(), name="curso-list-create"),
-    path("cursos/<int:pk>/", CursoDetailView.as_view(), name="curso-detail"),
     path(
         "sala-cursos/", SalaCursoListCreateView.as_view(), name="sala-curso-list-create"
     ),
     path(
-        "sala-cursos/<int:pk>/", SalaCursoDetailView.as_view(), name="sala-curso-detail"
+        "sala-cursos/<int:sala_id>/<int:curso_id>/",
+        SalaCursoDetailView.as_view(),
+        name="sala-curso-detail",
+    ),
+    path(
+        "cursos/",
+        CursoListCreateView.as_view(),
+        name="curso-list-create",
+    ),
+    path(
+        "cursos/<int:pk>/",
+        CursoDetailView.as_view(),
+        name="curso-detail",
     ),
     # Recursos
     path(
@@ -128,7 +143,7 @@ urlpatterns = [
         name="possui-list-create",
     ),
     path(
-        "possui/<int:pk>/",
+        "possui/<int:sala_id>/<int:recurso_id>/",
         PossuiDetailView.as_view(),
         name="possui-detail",
     ),
@@ -139,7 +154,7 @@ urlpatterns = [
         name="necessita-de-list-create",
     ),
     path(
-        "necessita-de/<int:pk>/",
+        "necessita-de/<int:disciplina_id>/<int:recurso_id>/",
         NecessitaDeDetailView.as_view(),
         name="necessita-de-detail",
     ),
@@ -158,6 +173,17 @@ urlpatterns = [
         "alocacoes/<int:pk>/trocar/",
         AlocacaoTrocaView.as_view(),
         name="alocacao-trocar",
+    ),
+    # Solicitações de troca (Sprint 4)
+    path(
+        "solicitacoes-troca/",
+        SolicitacaoTrocaListCreateView.as_view(),
+        name="solicitacao-troca-list-create",
+    ),
+    path(
+        "solicitacoes-troca/<int:pk>/decisao/",
+        SolicitacaoTrocaDecisaoView.as_view(),
+        name="solicitacao-troca-decisao",
     ),
     # Histórico
     path(

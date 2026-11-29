@@ -2,6 +2,7 @@
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+from ensalamento.migration_operations import SchemaAwareOperation
 
 
 class Migration(migrations.Migration):
@@ -50,3 +51,5 @@ class Migration(migrations.Migration):
             ),
         ),
     ]
+
+    operations = [SchemaAwareOperation(operation) for operation in operations]

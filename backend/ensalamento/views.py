@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from contas.models import Usuario
 from contas.schema import ErroApiSerializer
+from config.exceptions import map_allocation_integrity_errors
 
 from django.db import transaction
 from django.db.models import Q
@@ -26,6 +27,7 @@ from rest_framework.views import APIView
 from .models import (
     Alocacao,
     Coordenador,
+    Curso,
     Disciplina,
     Dispositivo,
     Historico,
@@ -36,10 +38,9 @@ from .models import (
     Professor,
     Recurso,
     Sala,
+    SalaCurso,
     Semestre,
     Turma,
-    Curso,
-    SalaCurso,
 )
 
 from .permissions import (
@@ -50,6 +51,7 @@ from .permissions import (
 )
 
 from .serializers import (
+    CursoSerializer,
     DisciplinaSerializer,
     HorarioSerializer,
     NecessitaDeSerializer,
@@ -68,7 +70,6 @@ from .serializers import (
     ErroConflitoSerializer,
     DispositivoSerializer,
     NotificacaoSerializer,
-    CursoSerializer,
     SalaCursoSerializer,
     TrocaRespostaSerializer,
     ErroDataPainelSerializer,
@@ -119,6 +120,13 @@ class SalaCursoDetailView(generics.RetrieveDestroyAPIView):
     queryset = SalaCurso.objects.select_related("sala", "curso")
     serializer_class = SalaCursoSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
+
+    def get_object(self):
+        return get_object_or_404(
+            self.filter_queryset(self.get_queryset()),
+            sala_id=self.kwargs["sala_id"],
+            curso_id=self.kwargs["curso_id"],
+        )
 
 
 # ============================================================
@@ -205,7 +213,10 @@ class SemestreDetailView(generics.RetrieveUpdateDestroyAPIView):
 @extend_schema(tags=["Turmas"])
 class TurmaListCreateView(generics.ListCreateAPIView):
     queryset = Turma.objects.select_related("curso").order_by(
-        "curso__nome", "periodo", "grupo"
+        "curso__nome",
+        "periodo",
+        "turno",
+        "grupo",
     )
     serializer_class = TurmaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
@@ -264,6 +275,13 @@ class PossuiDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = PossuiSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
+    def get_object(self):
+        return get_object_or_404(
+            self.filter_queryset(self.get_queryset()),
+            sala_id=self.kwargs["sala_id"],
+            recurso_id=self.kwargs["recurso_id"],
+        )
+
 
 # ============================================================
 # RELACIONAMENTO: DISCIPLINA NECESSITA DE RECURSO
@@ -288,6 +306,13 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
     ).all()
     serializer_class = NecessitaDeSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
+
+    def get_object(self):
+        return get_object_or_404(
+            self.filter_queryset(self.get_queryset()),
+            disciplina_id=self.kwargs["disciplina_id"],
+            recurso_id=self.kwargs["recurso_id"],
+        )
 
 
 # ============================================================
@@ -351,22 +376,26 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
     ),
 )
 class AlocacaoListCreateView(generics.ListCreateAPIView):
-    queryset = Alocacao.objects.select_related(
-        "horario",
-        "professor",
-        "sala",
-        "turma",
-        "disciplina",
-        "coordenador",
-    ).all()
     serializer_class = AlocacaoSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = Alocacao.objects.select_related(
+            "horario",
+            "professor",
+            "sala",
+            "turma",
+            "disciplina",
+            "semestre",
+            "coordenador",
+        )
         if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
             queryset = queryset.filter(professor__usuario=self.request.user)
         return queryset
+
+    def perform_create(self, serializer):
+        with map_allocation_integrity_errors(), transaction.atomic():
+            serializer.save()
 
 
 @extend_schema(tags=["Alocações"])
@@ -393,22 +422,26 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
     ),
 )
 class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Alocacao.objects.select_related(
-        "horario",
-        "professor",
-        "sala",
-        "turma",
-        "disciplina",
-        "coordenador",
-    ).all()
     serializer_class = AlocacaoSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = Alocacao.objects.select_related(
+            "horario",
+            "professor",
+            "sala",
+            "turma",
+            "disciplina",
+            "semestre",
+            "coordenador",
+        )
         if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
             queryset = queryset.filter(professor__usuario=self.request.user)
         return queryset
+
+    def perform_update(self, serializer):
+        with map_allocation_integrity_errors(), transaction.atomic():
+            serializer.save()
 
 
 # ============================================================
@@ -447,7 +480,7 @@ class AlocacaoTrocaView(APIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def post(self, request, pk):
-        with transaction.atomic():
+        with map_allocation_integrity_errors(), transaction.atomic():
             alocacao = get_object_or_404(
                 Alocacao.objects.select_for_update(of=("self",)).select_related(
                     "horario",
@@ -468,19 +501,37 @@ class AlocacaoTrocaView(APIView):
 
             dados = serializer.validated_data
             sala_anterior = alocacao.sala
+            antes = {
+                "alocacao_id": alocacao.pk,
+                "sala_id": alocacao.sala_id,
+                "sala": alocacao.sala.nome if alocacao.sala_id else None,
+                "horario_id": alocacao.horario_id,
+                "dia_semana": alocacao.horario.dia_semana,
+                "hora_inicio": alocacao.horario.hora_inicio.isoformat(),
+                "hora_fim": alocacao.horario.hora_fim.isoformat(),
+            }
 
             alocacao.sala = dados.get("sala", alocacao.sala)
             alocacao.horario = dados.get("horario", alocacao.horario)
-
             alocacao.save(update_fields=["sala", "horario"])
 
+            depois = {
+                "alocacao_id": alocacao.pk,
+                "sala_id": alocacao.sala_id,
+                "sala": alocacao.sala.nome if alocacao.sala_id else None,
+                "horario_id": alocacao.horario_id,
+                "dia_semana": alocacao.horario.dia_semana,
+                "hora_inicio": alocacao.horario.hora_inicio.isoformat(),
+                "hora_fim": alocacao.horario.hora_fim.isoformat(),
+            }
             historico = Historico.objects.create(
                 alocacao=alocacao,
                 motivo=dados["motivo"],
-                data_alteracao=timezone.now(),
-                usuario=request.user,
                 sala_anterior=sala_anterior,
                 sala_nova=alocacao.sala,
+                dados_anteriores=antes,
+                dados_novos=depois,
+                realizado_por=request.user,
             )
 
             notificacao = Notificacao.objects.create(
@@ -651,7 +702,6 @@ class PainelView(APIView):
             }
         )
 
-
 # ============================================================
 # PROFESSORES
 # ============================================================
@@ -766,11 +816,16 @@ class SalasLivresView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        salas_ocupadas = Alocacao.objects.filter(
-            horario__dia=dia,
-            horario__hora_inicio__lt=fim,
-            horario__hora_fim__gt=inicio,
-        ).values_list("sala_id", flat=True)
+        salas_ocupadas = (
+            Alocacao.objects.filter(
+                horario__dia_semana=dia.isoweekday(),
+                horario__hora_inicio__lt=fim,
+                horario__hora_fim__gt=inicio,
+                sala__isnull=False,
+            )
+            .filter(semestre_na_data(dia))
+            .values_list("sala_id", flat=True)
+        )
 
         salas_livres = Sala.objects.exclude(
             id__in=salas_ocupadas

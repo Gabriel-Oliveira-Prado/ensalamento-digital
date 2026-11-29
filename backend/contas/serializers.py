@@ -5,6 +5,15 @@ from .models import Usuario
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
+    first_name = serializers.CharField(
+        source="nome",
+        required=False,
+    )
+    last_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+    )
     password = serializers.CharField(
         write_only=True, required=False, validators=[validate_password]
     )
@@ -16,9 +25,9 @@ class UsuarioSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "nome",
-            "matricula",
             "first_name",
             "last_name",
+            "matricula",
             "tipo",
         ]
         read_only_fields = ["id"]
@@ -55,6 +64,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password")
+        last_name = validated_data.pop("last_name", "")
+        if last_name:
+            validated_data["nome"] = (
+                f"{validated_data.get('nome', '')} {last_name}"
+            ).strip()
         usuario = Usuario(**validated_data)
         usuario.set_password(password)
         usuario.save()
@@ -62,6 +76,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         password = validated_data.pop("password", None)
+        last_name = validated_data.pop("last_name", "")
+        if last_name:
+            validated_data["nome"] = (
+                f"{validated_data.get('nome', instance.nome)} {last_name}"
+            ).strip()
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         if password:

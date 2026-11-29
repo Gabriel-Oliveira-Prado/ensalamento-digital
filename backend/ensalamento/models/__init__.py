@@ -1,5 +1,7 @@
 from .recurso import Recurso
+from .curso import Curso
 from .sala import Sala
+from .sala_curso import SalaCurso
 from .possui import Possui
 from .disciplina import Disciplina
 from .necessita_de import NecessitaDe

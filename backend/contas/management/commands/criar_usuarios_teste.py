@@ -96,7 +96,7 @@ class Command(BaseCommand):
                     perfil = Professor.objects.create(nome=nome, usuario=usuario)
             else:
                 perfil, _ = Coordenador.objects.get_or_create(
-                    usuario=usuario, defaults={"nome": nome}
+                    pk=usuario.pk, defaults={"nome": nome}
                 )
             criados.append(
                 f"{tipo}: {usuario.email} | usuario_id={usuario.pk} | perfil_id={perfil.pk} | "

@@ -20,7 +20,7 @@ class SolicitacaoTroca(models.Model):
     data_solicitacao = models.DateField(default=timezone.localdate)
     motivo = models.TextField()
     status = models.CharField(
-        max_length=20,
+        max_length=30,
         choices=Status.choices,
         default=Status.PENDENTE,
     )
@@ -40,13 +40,17 @@ class SolicitacaoTroca(models.Model):
         null=True,
         blank=True,
     )
-    professor_solicitante = models.ForeignKey(
+    professor = models.ForeignKey(
         Professor,
         on_delete=models.PROTECT,
         related_name="solicitacoes_troca",
         db_column="professor_id",
     )
-    sala_desejada = models.ForeignKey(Sala, on_delete=models.PROTECT)
+    sala_desejada = models.ForeignKey(
+        Sala,
+        on_delete=models.PROTECT,
+        related_name="solicitacoes_troca",
+    )
 
     class Meta:
         db_table = "solicitacao_troca"
@@ -55,7 +59,7 @@ class SolicitacaoTroca(models.Model):
                 condition=models.Q(alocacao_destino__isnull=True)
                 | ~models.Q(alocacao_destino=models.F("alocacao_origem")),
                 name="ck_troca_destino",
-            )
+            ),
         ]
 
     def __str__(self):

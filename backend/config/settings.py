@@ -44,6 +44,7 @@ INSTALLED_APPS = [
 
 # Custom user model
 AUTH_USER_MODEL = "contas.Usuario"
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
 
 # Middleware

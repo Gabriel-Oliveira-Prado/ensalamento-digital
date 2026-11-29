@@ -35,7 +35,8 @@ Resultado esperado: `131` aulas, `65` professores, `7` laboratórios e `TODOS OS
 - `alocacao.sala_id` é opcional: aulas ainda sem sala.
 - `sala.bloco` é opcional (a lista de laboratórios não informa bloco).
 - `horario` tem `UNIQUE (dia_semana, hora_inicio, hora_fim, turno)`; sem isso, dois horários iguais furariam os UNIQUE de conflito.
-- Os `UNIQUE` só pegam horários **idênticos**. Horários que se **cruzam** (08:20-10:50 x 09:10-11:40) são detectados pelas consultas 4.1 a 4.3 de `04_consultas.sql`, que o Back-end deve usar antes de salvar.
+- Os `UNIQUE` protegem horários idênticos. Triggers PostgreSQL também rejeitam sobreposições parciais no mesmo semestre e serializam alterações concorrentes por recurso, professor e turma; as consultas 4.1 a 4.3 continuam disponíveis para visualização.
+- Os `UNIQUE` de alocação são adiáveis até o fim da transação para permitir trocas atômicas de horários sem abrir uma janela de inconsistência.
 - Psicologia está como `area = 'Humanas'` até confirmarem com o professor.
 
-Veja `dicionario_de_dados.md` para todas as tabelas e colunas. Depois que as migrations do Django existirem, elas passam a ser a fonte da verdade do esquema.
+Veja `dicionario_de_dados.md` para todas as tabelas e colunas. `01_schema.sql` continua sendo a definição canônica do schema; as migrations Django mantêm o estado ORM e instalam as mesmas proteções sem recriar os dados.

@@ -2,10 +2,9 @@ from django.contrib import admin
 
 from .models import (
     Recurso,
+    Curso,
     Sala,
-    Possui,
     Disciplina,
-    NecessitaDe,
     Semestre,
     Turma,
     Horario,
@@ -14,8 +13,6 @@ from .models import (
     Alocacao,
     SolicitacaoTroca,
     Historico,
-    Curso,
-    SalaCurso,
 )
 
 
@@ -23,11 +20,6 @@ from .models import (
 class CursoAdmin(admin.ModelAdmin):
     list_display = ("id", "nome", "sigla", "area")
     search_fields = ("nome", "sigla")
-
-
-@admin.register(SalaCurso)
-class SalaCursoAdmin(admin.ModelAdmin):
-    list_display = ("id", "sala", "curso")
 
 
 @admin.register(Recurso)
@@ -38,29 +30,16 @@ class RecursoAdmin(admin.ModelAdmin):
 
 @admin.register(Sala)
 class SalaAdmin(admin.ModelAdmin):
-    list_display = ("id", "nome", "capacidade", "tipo", "bloco", "andar", "ativa")
-    search_fields = ("nome", "tipo")
-    list_filter = ("tipo",)
-
-
-@admin.register(Possui)
-class PossuiAdmin(admin.ModelAdmin):
-    list_display = ("id", "sala", "recurso")
-    search_fields = ("sala__nome", "recurso__nome")
-    list_filter = ("recurso",)
+    list_display = ("id", "nome", "tipo", "bloco", "andar", "capacidade", "ativa")
+    search_fields = ("nome", "tipo", "bloco", "andar")
+    list_filter = ("tipo", "ativa", "bloco")
 
 
 @admin.register(Disciplina)
 class DisciplinaAdmin(admin.ModelAdmin):
-    list_display = ("id", "nome")
-    search_fields = ("nome",)
-
-
-@admin.register(NecessitaDe)
-class NecessitaDeAdmin(admin.ModelAdmin):
-    list_display = ("id", "disciplina", "recurso")
-    search_fields = ("disciplina__nome", "recurso__nome")
-    list_filter = ("recurso",)
+    list_display = ("id", "nome", "curso", "codigo", "carga_horaria")
+    search_fields = ("nome", "curso__nome", "codigo")
+    list_filter = ("curso",)
 
 
 @admin.register(Semestre)
@@ -73,7 +52,7 @@ class SemestreAdmin(admin.ModelAdmin):
 @admin.register(Turma)
 class TurmaAdmin(admin.ModelAdmin):
     list_display = ("id", "curso", "periodo", "turno", "grupo", "qtd_aluno")
-    list_filter = ("curso", "turno", "periodo")
+    list_filter = ("curso", "periodo", "turno")
 
 
 @admin.register(Horario)
@@ -86,13 +65,13 @@ class HorarioAdmin(admin.ModelAdmin):
 @admin.register(Professor)
 class ProfessorAdmin(admin.ModelAdmin):
     list_display = ("id", "nome", "email", "usuario")
-    search_fields = ("nome", "usuario__matricula", "email")
+    search_fields = ("nome", "email", "usuario__email")
 
 
 @admin.register(Coordenador)
 class CoordenadorAdmin(admin.ModelAdmin):
-    list_display = ("id", "nome", "usuario")
-    search_fields = ("nome", "usuario__email")
+    list_display = ("id", "nome", "email")
+    search_fields = ("nome", "email")
 
 
 @admin.register(Alocacao)
@@ -123,13 +102,14 @@ class AlocacaoAdmin(admin.ModelAdmin):
 class SolicitacaoTrocaAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "professor_solicitante",
+        "data_solicitacao",
+        "professor",
         "tipo_troca",
         "status",
         "motivo",
     )
     list_filter = ("status", "tipo_troca")
-    search_fields = ("motivo", "professor_solicitante__nome")
+    search_fields = ("motivo", "professor__nome")
 
 
 @admin.register(Historico)

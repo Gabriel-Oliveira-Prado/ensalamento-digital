@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+
+from django.db import IntegrityError, OperationalError
 from rest_framework import status
 from rest_framework.exceptions import (
     AuthenticationFailed,
@@ -13,7 +16,6 @@ from rest_framework.exceptions import (
 from rest_framework.views import exception_handler
 from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework.exceptions import APIException
-from django.db import IntegrityError, OperationalError
 
 # Mensagens padrão para cada tipo de erro.
 MENSAGENS_ERRO = {
@@ -214,3 +216,31 @@ class ConflitoEnsalamento(APIException):
         }
 
         super().__init__(detail=dados, code=self.default_code)
+
+
+_ALLOCATION_CONSTRAINTS = {
+    "uq_sala_horario",
+    "uq_turma_horario",
+    "uq_prof_horario",
+    "ex_alocacao_conflito_sobreposicao",
+}
+
+
+@contextmanager
+def map_allocation_integrity_errors():
+    try:
+        yield
+    except IntegrityError as exc:
+        cause = exc.__cause__
+        diagnostic = getattr(cause, "diag", None)
+        constraint_name = getattr(diagnostic, "constraint_name", None)
+        sqlite_conflict = (
+            "UNIQUE constraint failed: alocacao." in str(exc)
+        )
+        if constraint_name in _ALLOCATION_CONSTRAINTS or sqlite_conflict:
+            raise ConflitoEnsalamento(
+                "conflito_ensalamento",
+                "A alteração gera conflito com outra alocação.",
+            ) from exc
+        raise
+

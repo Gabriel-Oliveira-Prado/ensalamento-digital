@@ -4,7 +4,7 @@ Banco PostgreSQL do projeto de alocação de salas. Gerado a partir do banco rea
 
 Legenda: **PK** chave primária · **FK→tabela** chave estrangeira · **UQ** único · **Nulo?** `SIM` = pode ficar vazio.
 
-Restrições de regra (nomes exatos para a review): `uq_sala_horario`, `uq_turma_horario`, `uq_prof_horario` (sala, turma e professor não repetem o horário no semestre), `ck_capacidade` (capacidade > 0), `ck_horario` (hora_fim > hora_inicio), além de `uq_horario`, `ck_dia_semana`, `uq_turma`, `uq_semestre`, `ck_sala_tipo`, `ck_turma_turno`, `ck_troca_destino`.
+Restrições de regra: `uq_sala_horario`, `uq_turma_horario` e `uq_prof_horario` (adiáveis até o fim da transação), triggers `ensalamento_allocation_no_overlap` e `ensalamento_schedule_no_overlap` (sobreposição parcial e concorrência), `ck_capacidade`, `ck_horario`, `uq_horario`, `ck_dia_semana`, `uq_turma`, `uq_semestre`, `ck_sala_tipo`, `ck_turma_turno` e `ck_troca_destino`.
 
 ## alocacao
 

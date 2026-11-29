@@ -19,6 +19,8 @@ CREATE TEMP TABLE resultado_testes (codigo TEXT, o_que_testa TEXT, resultado TEX
 INSERT INTO professor (nome) VALUES ('ZZ TESTE A'), ('ZZ TESTE B');
 INSERT INTO turma (curso_id, periodo, turno) SELECT id, 11, 'Manhã' FROM curso WHERE sigla = 'DIR';
 INSERT INTO turma (curso_id, periodo, turno) SELECT id, 12, 'Manhã' FROM curso WHERE sigla = 'DIR';
+INSERT INTO professor (nome) VALUES ('ZZ TESTE C');
+INSERT INTO turma (curso_id, periodo, turno) SELECT id, 10, 'Manhã' FROM curso WHERE sigla = 'DIR';
 INSERT INTO horario (dia_semana, hora_inicio, hora_fim, turno) VALUES
   (6, '08:00', '10:00', 'Manhã'),   -- sábado 08:00-10:00
   (6, '09:00', '11:00', 'Manhã');   -- sábado 09:00-11:00 (cruza com o anterior)
@@ -27,7 +29,8 @@ INSERT INTO horario (dia_semana, hora_inicio, hora_fim, turno) VALUES
 DO $$
 DECLARE v_c TEXT;
 BEGIN
-  -- duas aulas diferentes que acontecem no mesmo horário
+  SET CONSTRAINTS uq_sala_horario IMMEDIATE;
+  -- duas aulas diferent es que acontecem no mesmo horário
   -- (a 1ª recebe a sala; a 2ª tenta a mesma sala e deve ser barrada)
   UPDATE alocacao SET sala_id = (SELECT id FROM sala WHERE nome = 'Anatomia')
    WHERE id = (SELECT MIN(a1.id) FROM alocacao a1 JOIN alocacao a2 ON a2.horario_id = a1.horario_id AND a2.id > a1.id);
@@ -50,6 +53,7 @@ END $$;
 DO $$
 DECLARE v_c TEXT;
 BEGIN
+  SET CONSTRAINTS uq_turma_horario IMMEDIATE;
   -- copia uma aula que tem turma, trocando só o professor
   INSERT INTO alocacao (professor_id, turma_id, disciplina_id, horario_id, semestre_id)
   SELECT (SELECT id FROM professor WHERE nome = 'ZZ TESTE A'), turma_id, disciplina_id, horario_id, semestre_id
@@ -70,6 +74,7 @@ END $$;
 DO $$
 DECLARE v_c TEXT;
 BEGIN
+  SET CONSTRAINTS uq_prof_horario IMMEDIATE;
   -- copia uma aula trocando só a turma
   INSERT INTO alocacao (professor_id, turma_id, disciplina_id, horario_id, semestre_id)
   SELECT professor_id, (SELECT MIN(id) FROM turma WHERE periodo = 11), disciplina_id, horario_id, semestre_id
@@ -441,29 +446,27 @@ BEGIN
   INSERT INTO resultado_testes VALUES ('P02', 'Aula sem sala não bloqueia outras sem sala', 'OK - aceita', NULL);
 END $$;
 
--- P03 · LIMITAÇÃO conhecida: o UNIQUE não pega horários que apenas SE CRUZAM
---       (08:00-10:00 x 09:00-11:00 na mesma sala). O banco aceita, mas a consulta 4.1 enxerga.
+-- P03 · Horários parcialmente sobrepostos na mesma sala são barrados pelo trigger.
 DO $$
-DECLARE v_conflitos INT;
+DECLARE v_c TEXT;
 BEGIN
-  -- a aula P01 já ocupa o Anatomia sábado 08:00-10:00; entra outra sábado 09:00-11:00 na MESMA sala
-  INSERT INTO alocacao (professor_id, turma_id, disciplina_id, horario_id, semestre_id, sala_id)
-  VALUES ((SELECT id FROM professor WHERE nome = 'ZZ TESTE B'),
-          (SELECT MIN(id) FROM turma WHERE periodo = 12),
-          (SELECT MIN(id) FROM disciplina),
-          (SELECT id FROM horario WHERE dia_semana = 6 AND hora_inicio = '09:00'),
-          (SELECT id FROM semestre WHERE ano = 2026 AND periodo = 2),
-          (SELECT id FROM sala WHERE nome = 'Anatomia'));
-  SELECT COUNT(*) INTO v_conflitos
-    FROM alocacao a1
-    JOIN alocacao a2 ON a1.id < a2.id AND a1.sala_id = a2.sala_id AND a1.semestre_id = a2.semestre_id
-    JOIN horario h1 ON h1.id = a1.horario_id
-    JOIN horario h2 ON h2.id = a2.horario_id
-   WHERE h1.dia_semana = h2.dia_semana AND h1.hora_inicio < h2.hora_fim AND h2.hora_inicio < h1.hora_fim;
-  IF v_conflitos <> 1 THEN
-    RAISE EXCEPTION 'TESTE FALHOU [P03]: a consulta de sobreposição devia achar 1 conflito e achou %', v_conflitos;
-  END IF;
-  INSERT INTO resultado_testes VALUES ('P03', 'Sobreposição (não idêntica) passa no UNIQUE mas a consulta 4.1 detecta', 'OK - consulta achou 1 conflito', NULL);
+  BEGIN
+    SET CONSTRAINTS ensalamento_allocation_no_overlap IMMEDIATE;
+    INSERT INTO alocacao (professor_id, turma_id, disciplina_id, horario_id, semestre_id, sala_id)
+    VALUES ((SELECT id FROM professor WHERE nome = 'ZZ TESTE C'),
+            (SELECT MIN(id) FROM turma WHERE periodo = 10),
+            (SELECT MIN(id) FROM disciplina),
+            (SELECT id FROM horario WHERE dia_semana = 6 AND hora_inicio = '09:00'),
+            (SELECT id FROM semestre WHERE ano = 2026 AND periodo = 2),
+            (SELECT id FROM sala WHERE nome = 'Anatomia'));
+    RAISE EXCEPTION 'TESTE FALHOU [P03]: a sobreposição parcial foi aceita';
+  EXCEPTION WHEN exclusion_violation THEN
+    GET STACKED DIAGNOSTICS v_c = CONSTRAINT_NAME;
+    IF v_c IS DISTINCT FROM 'ex_alocacao_conflito_sobreposicao' THEN
+      RAISE EXCEPTION 'TESTE FALHOU [P03]: conflito bloqueado por %', COALESCE(v_c, '?');
+    END IF;
+    INSERT INTO resultado_testes VALUES ('P03', 'Sobreposição parcial na mesma sala', 'OK - rejeitada', SQLERRM);
+  END;
 END $$;
 
 -- ---------------------------------------------------------------------
