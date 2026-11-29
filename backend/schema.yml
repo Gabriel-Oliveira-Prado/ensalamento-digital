@@ -741,6 +741,41 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/dispositivos/:
+    post:
+      operationId: ensalamento_dispositivos_create
+      summary: Registra um dispositivo para receber notificações
+      tags:
+      - Notificações
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DispositivoRegistro'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DispositivoRegistro'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DispositivoRegistro'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispositivo'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispositivo'
+          description: ''
+        '400':
+          description: Token do dispositivo obrigatório.
   /api/ensalamento/historico/:
     get:
       operationId: ensalamento_historico_list
@@ -977,6 +1012,45 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/notificacoes/:
+    get:
+      operationId: ensalamento_notificacoes_list
+      tags:
+      - ensalamento
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notificacao'
+          description: ''
+  /api/ensalamento/notificacoes/{id}/lida/:
+    patch:
+      operationId: ensalamento_notificacoes_lida_partial_update
+      summary: Marca uma notificação como lida
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Notificações
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificacaoLidaResponse'
+          description: ''
+        '404':
+          description: Notificação não encontrada.
   /api/ensalamento/painel/:
     get:
       operationId: ensalamento_painel_retrieve
@@ -1506,6 +1580,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sala'
           description: ''
+  /api/ensalamento/salas-livres/:
+    get:
+      operationId: ensalamento_salas_livres_retrieve
+      summary: Consulta salas disponíveis em determinado horário
+      parameters:
+      - in: query
+        name: capacidade_minima
+        schema:
+          type: integer
+        description: Capacidade mínima da sala.
+      - in: query
+        name: data
+        schema:
+          type: string
+          format: date
+        description: Data da consulta no formato AAAA-MM-DD.
+        required: true
+      - in: query
+        name: hora_fim
+        schema:
+          type: string
+        description: Horário final no formato HH:MM.
+        required: true
+      - in: query
+        name: hora_inicio
+        schema:
+          type: string
+        description: Horário inicial no formato HH:MM.
+        required: true
+      - in: query
+        name: tipo
+        schema:
+          type: string
+        description: Tipo da sala.
+      tags:
+      - Salas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalasLivresResponse'
+          description: ''
+        '400':
+          description: Parâmetros inválidos ou ausentes.
   /api/ensalamento/salas/{id}/:
     get:
       operationId: ensalamento_salas_retrieve
@@ -2112,13 +2233,41 @@ components:
           maxLength: 20
         carga_horaria:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
       required:
       - curso
       - id
       - nome
+    Dispositivo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        token:
+          type: string
+          maxLength: 255
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        ativo:
+          type: boolean
+      required:
+      - criado_em
+      - id
+      - token
+    DispositivoRegistro:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 255
+      required:
+      - token
     ErroApi:
       type: object
       properties:
@@ -2291,6 +2440,37 @@ components:
       - disciplina
       - id
       - recurso
+    Notificacao:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        titulo:
+          type: string
+          maxLength: 150
+        mensagem:
+          type: string
+        lida:
+          type: boolean
+          readOnly: true
+        criada_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - criada_em
+      - id
+      - lida
+      - mensagem
+      - titulo
+    NotificacaoLidaResponse:
+      type: object
+      properties:
+        mensagem:
+          type: string
+      required:
+      - mensagem
     Painel:
       type: object
       properties:
@@ -2409,8 +2589,9 @@ components:
           maxLength: 20
         carga_horaria:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
     PatchedHorario:
       type: object
@@ -2470,8 +2651,9 @@ components:
           maxLength: 80
         capacidade:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         tipo:
           $ref: '#/components/schemas/SalaTipoEnum'
         bloco:
@@ -2491,13 +2673,14 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 32767
-          minimum: -32768
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         periodo:
           allOf:
           - $ref: '#/components/schemas/PeriodoEnum'
-          minimum: -32768
-          maximum: 32767
+          minimum: -9223372036854775808
+          maximum: 9223372036854775807
         data_inicio:
           type: string
           format: date
@@ -2522,8 +2705,9 @@ components:
           $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
         grupo:
           type: integer
@@ -2634,8 +2818,9 @@ components:
           maxLength: 80
         capacidade:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         tipo:
           $ref: '#/components/schemas/SalaTipoEnum'
         bloco:
@@ -2675,6 +2860,28 @@ components:
       description: |-
         * `Laboratório` - Laboratório
         * `Sala de aula` - Sala de aula
+    SalasLivresResponse:
+      type: object
+      properties:
+        data:
+          type: string
+          format: date
+        hora_inicio:
+          type: string
+        hora_fim:
+          type: string
+        total_salas_livres:
+          type: integer
+        salas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sala'
+      required:
+      - data
+      - hora_fim
+      - hora_inicio
+      - salas
+      - total_salas_livres
     Semestre:
       type: object
       properties:
@@ -2683,13 +2890,14 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 32767
-          minimum: -32768
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         periodo:
           allOf:
           - $ref: '#/components/schemas/PeriodoEnum'
-          minimum: -32768
-          maximum: 32767
+          minimum: -9223372036854775808
+          maximum: 9223372036854775807
         data_inicio:
           type: string
           format: date
@@ -2774,8 +2982,9 @@ components:
           $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
         grupo:
           type: integer

@@ -984,6 +984,7 @@ class NotificacaoLidaView(generics.GenericAPIView):
     @extend_schema(
         tags=["Notificações"],
         summary="Marca uma notificação como lida",
+        request=None,
         responses={
             200: NotificacaoLidaResponseSerializer,
             404: OpenApiResponse(
