@@ -1,6 +1,9 @@
 
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
+
+from config.exceptions import ConflitoEnsalamento
+
 from .models import (
     Alocacao,
     Coordenador,
@@ -15,6 +18,11 @@ from .models import (
     Semestre,
     Turma,
 )
+
+
+class ErroConflitoSerializer(serializers.Serializer):
+    erro = serializers.CharField()
+    detalhe = serializers.CharField()
 
 
 class RecursoSerializer(serializers.ModelSerializer):
@@ -338,10 +346,10 @@ class AlocacaoSerializer(serializers.ModelSerializer):
             ).exists()
 
             if conflito:
-                raise serializers.ValidationError({
-                    "erro": "conflito_sala",
-                    "detalhe": "A sala já está ocupada nesse horário.",
-                })
+                raise ConflitoEnsalamento(
+                    "conflito_sala",
+                    "A sala já está ocupada nesse horário.",
+                )
 
         if horario and professor:
             conflito = conflitos.filter(
@@ -352,12 +360,10 @@ class AlocacaoSerializer(serializers.ModelSerializer):
             ).exists()
 
             if conflito:
-                raise serializers.ValidationError({
-                    "erro": "conflito_professor",
-                    "detalhe": (
-                        "O professor já possui uma aula nesse horário."
-                    ),
-                })
+                raise ConflitoEnsalamento(
+                    "conflito_professor",
+                    "O professor já possui uma aula nesse horário.",
+                )
 
         if horario and turma:
             conflito = conflitos.filter(
@@ -368,10 +374,10 @@ class AlocacaoSerializer(serializers.ModelSerializer):
             ).exists()
 
             if conflito:
-                raise serializers.ValidationError({
-                    "erro": "conflito_turma",
-                    "detalhe": "A turma já possui uma aula nesse horário.",
-                })
+                raise ConflitoEnsalamento(
+                    "conflito_turma",
+                    "A turma já possui uma aula nesse horário.",
+                )
 
         if sala and disciplina:
             recursos_necessarios = set(
@@ -486,6 +492,7 @@ class HistoricoSerializer(serializers.ModelSerializer):
             "disciplina",
         ]
         read_only_fields = fields
+
 
 # ============================================================
 # PAINEL

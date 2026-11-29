@@ -1065,10 +1065,10 @@ class AlocacaoCrudTests(TestCase):
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
         )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_sala",
         )
 
@@ -1097,11 +1097,11 @@ class AlocacaoCrudTests(TestCase):
         )
 
         self.assertEqual(
-            resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
+        resposta.status_code,
+        status.HTTP_409_CONFLICT,
+    )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_professor",
         )
 
@@ -1138,79 +1138,79 @@ class AlocacaoCrudTests(TestCase):
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
         )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_turma",
         )
 
    
-def test_alteracao_de_sala_deve_usar_rota_de_troca(self):
-    nova_sala = Sala.objects.create(
-        nome="B207",
-        capacidade=40,
-        tipo="Sala de aula",
-    )
+    def test_alteracao_de_sala_deve_usar_rota_de_troca(self):
+        nova_sala = Sala.objects.create(
+            nome="B207",
+            capacidade=40,
+            tipo="Sala de aula",
+        )
 
-    self.client.force_authenticate(user=self.admin)
-
-    resposta = self.client.patch(
-        f"/api/ensalamento/alocacoes/{self.alocacao.id}/",
-        {"sala": nova_sala.id},
-        format="json",
-    )
-
-    self.assertEqual(
-        resposta.status_code,
-        status.HTTP_400_BAD_REQUEST,
-    )
-
-    self.alocacao.refresh_from_db()
-
-    self.assertEqual(self.alocacao.sala, self.sala)
-    self.assertEqual(Historico.objects.count(), 0)
-
-    resposta_troca = self.client.post(
-        f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/",
-        {
-            "sala": nova_sala.id,
-            "motivo": "Alteração administrativa de sala",
-        },
-        format="json",
-    )
-
-    self.assertEqual(
-        resposta_troca.status_code,
-        status.HTTP_200_OK,
-    )
-
-    self.alocacao.refresh_from_db()
-
-    self.assertEqual(self.alocacao.sala, nova_sala)
-    self.assertEqual(Historico.objects.count(), 1)
-    self.assertEqual(
-        self.alocacao.historico.first().motivo,
-        "Alteração administrativa de sala",
-    )
-
-    def test_administrador_pode_excluir_alocacao(self):
         self.client.force_authenticate(user=self.admin)
 
-        resposta = self.client.delete(
+        resposta = self.client.patch(
             f"/api/ensalamento/alocacoes/{self.alocacao.id}/",
+            {"sala": nova_sala.id},
+            format="json",
         )
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_204_NO_CONTENT,
+            status.HTTP_400_BAD_REQUEST,
         )
 
-        self.assertFalse(
-            Alocacao.objects.filter(
-                id=self.alocacao.id
-            ).exists()
+        self.alocacao.refresh_from_db()
+
+        self.assertEqual(self.alocacao.sala, self.sala)
+        self.assertEqual(Historico.objects.count(), 0)
+
+        resposta_troca = self.client.post(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/",
+            {
+                "sala": nova_sala.id,
+                "motivo": "Alteração administrativa de sala",
+            },
+            format="json",
         )
+
+        self.assertEqual(
+            resposta_troca.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.alocacao.refresh_from_db()
+
+        self.assertEqual(self.alocacao.sala, nova_sala)
+        self.assertEqual(Historico.objects.count(), 1)
+        self.assertEqual(
+            self.alocacao.historico.first().motivo,
+            "Alteração administrativa de sala",
+        )
+
+        def test_administrador_pode_excluir_alocacao(self):
+            self.client.force_authenticate(user=self.admin)
+
+            resposta = self.client.delete(
+                f"/api/ensalamento/alocacoes/{self.alocacao.id}/",
+            )
+
+            self.assertEqual(
+                resposta.status_code,
+                status.HTTP_204_NO_CONTENT,
+            )
+
+            self.assertFalse(
+                Alocacao.objects.filter(
+                    id=self.alocacao.id
+                ).exists()
+            )
 
 
 class TrocaHistoricoPainelTests(TestCase):
@@ -1369,7 +1369,10 @@ class TrocaHistoricoPainelTests(TestCase):
             format="json",
         )
 
-        self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_409_CONFLICT,
+        )
         self.alocacao.refresh_from_db()
         self.assertEqual(self.alocacao.sala, self.sala_a)
         self.assertEqual(Historico.objects.count(), 0)

@@ -1,9 +1,10 @@
 from django.contrib import admin
 from django.urls import path, include
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
+from contas.auth_jwt_views import (
+    LoginTokenObtainPairView,
+    RenovarTokenView,
 )
+
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
@@ -12,8 +13,8 @@ from drf_spectacular.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
-    path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path( "api/auth/token/", LoginTokenObtainPairView.as_view(), name="token_obtain_pair",),
+    path("api/auth/token/refresh/", RenovarTokenView.as_view(), name="token_refresh",),
     path("api/usuarios/", include("contas.urls")),
     path("api/ensalamento/", include("ensalamento.urls")),
     path("api/schema/", SpectacularAPIView.as_view(),name="schema",),

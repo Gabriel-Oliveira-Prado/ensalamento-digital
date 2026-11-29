@@ -53,6 +53,7 @@ from .serializers import (
     HistoricoSerializer,
     TrocaAlocacaoSerializer,
     PainelSerializer,
+    ErroConflitoSerializer,
 )
 
 # ============================================================
@@ -239,20 +240,46 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
         responses={
             201: AlocacaoSerializer,
             400: OpenApiResponse(
-                description="Dados inválidos ou conflito de ensalamento."
+                description="Dados inválidos ou recursos insuficientes."
+            ),
+            409: OpenApiResponse(
+                response=ErroConflitoSerializer,
+                description="Conflito de sala, professor ou turma.",
             ),
         },
         examples=[
             OpenApiExample(
                 "Conflito de sala",
                 value={
-                    "erro": ["conflito_sala"],
-                    "detalhe": [
+                    "erro": "conflito_sala",
+                    "detalhe": (
                         "A sala já está ocupada nesse horário."
-                    ],
+                    ),
                 },
                 response_only=True,
-                status_codes=["400"],
+                status_codes=["409"],
+            ),
+            OpenApiExample(
+                "Conflito de professor",
+                value={
+                    "erro": "conflito_professor",
+                    "detalhe": (
+                        "O professor já possui uma aula nesse horário."
+                    ),
+                },
+                response_only=True,
+                status_codes=["409"],
+            ),
+            OpenApiExample(
+                "Conflito de turma",
+                value={
+                    "erro": "conflito_turma",
+                    "detalhe": (
+                        "A turma já possui uma aula nesse horário."
+                    ),
+                },
+                response_only=True,
+                status_codes=["409"],
             ),
         ],
     ),
@@ -271,6 +298,24 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
 
 
 @extend_schema(tags=["Alocações"])
+@extend_schema_view(
+    put=extend_schema(
+        responses={
+            409: OpenApiResponse(
+                response=ErroConflitoSerializer,
+                description="A alteração gera conflito de alocação.",
+            ),
+        },
+    ),
+    patch=extend_schema(
+        responses={
+            409: OpenApiResponse(
+                response=ErroConflitoSerializer,
+                description="A alteração gera conflito de alocação.",
+            ),
+        },
+    ),
+)
 class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Alocacao.objects.select_related(
         "horario",
@@ -301,10 +346,14 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
             description="Alocação atualizada e histórico registrado."
         ),
         400: OpenApiResponse(
-            description="Dados inválidos ou conflito de ensalamento."
+            description="Dados inválidos ou motivo da troca não informado."
         ),
         404: OpenApiResponse(
             description="Alocação não encontrada."
+        ),
+        409: OpenApiResponse(
+            response=ErroConflitoSerializer,
+            description="A nova sala, horário, professor ou turma gera conflito.",
         ),
     },
 )
