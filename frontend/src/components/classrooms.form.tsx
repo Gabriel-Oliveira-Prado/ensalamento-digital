@@ -1,12 +1,17 @@
+import { useClassrooms } from "@/hooks/classroom.hook";
 import { School2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "./ui/empty";
 import { Input } from "./ui/input";
+import { Skeleton } from "./ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 export function ClassroomsForm() {
     const [isRoomForm, setIsRoomForm] = useState(false);
+    const { data, isPending, error } = useClassrooms();
+
     return (
         <div
             className="group grid grid-cols-1 gap-6 transition-all data-[new-classroom=false]:grid-cols-1! lg:grid-cols-3"
@@ -28,20 +33,51 @@ export function ClassroomsForm() {
                         </Button>
                     </div>
                 </CardHeader>
-                <CardContent>
-                    <Empty className="h-full">
-                        <EmptyMedia variant="icon">
-                            <School2Icon />
-                        </EmptyMedia>
-                        <EmptyTitle className="font-bold">Sem salas registradas</EmptyTitle>
-                        <EmptyDescription className="text-apoio max-w-xs text-pretty">
-                            Não foi possível encontrar registros de sala. Crie uma ou reinicie a página.
-                        </EmptyDescription>
-                    </Empty>
-                </CardContent>
+                <CardContent className="px-0">{isPending ? <SkeletonClassroom /> : <EmptyList />}</CardContent>
             </Card>
 
             <Card className="ring-0 group-data-[new-classroom=false]:hidden"></Card>
         </div>
+    );
+}
+
+function EmptyList() {
+    return (
+        <Empty className="h-full">
+            <EmptyMedia variant="icon">
+                <School2Icon />
+            </EmptyMedia>
+            <EmptyTitle className="font-bold">Sem salas registradas</EmptyTitle>
+            <EmptyDescription className="text-apoio max-w-xs text-pretty">
+                Não foi possível encontrar registros de sala. Crie uma ou reinicie a página.
+            </EmptyDescription>
+        </Empty>
+    );
+}
+
+function SkeletonClassroom() {
+    return (
+        <Table>
+            <TableHeader className="bg-foreground-nassau">
+                <TableHead className="text-apoio pl-4 font-bold">Sala</TableHead>
+                <TableHead className="text-apoio w-48 font-bold">Tipo</TableHead>
+                <TableHead className="text-apoio w-32 font-bold">Cap.</TableHead>
+            </TableHeader>
+            <TableBody>
+                {Array.from({ length: 10 }).map((_, index) => (
+                    <TableRow key={index} className="hover:bg-white">
+                        <TableCell className="pl-4">
+                            <Skeleton className="bg-foreground-nassau h-6 w-full" />
+                        </TableCell>
+                        <TableCell>
+                            <Skeleton className="bg-foreground-nassau h-6 w-full" />
+                        </TableCell>
+                        <TableCell>
+                            <Skeleton className="bg-foreground-nassau h-6 w-full" />
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
     );
 }
