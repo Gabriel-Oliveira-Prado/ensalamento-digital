@@ -10,8 +10,10 @@ from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiResponse,
+    OpenApiParameter,
     extend_schema,
     extend_schema_view,
+    inline_serializer,
 )
 
 from rest_framework import generics, status
@@ -58,6 +60,7 @@ from .serializers import (
     PainelSerializer,
     MinhasAulasSerializer,
     ErroConflitoSerializer,
+    ErroValidacaoSerializer,
 )
 
 # ============================================================
@@ -244,6 +247,7 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
         responses={
             201: AlocacaoSerializer,
             400: OpenApiResponse(
+                response=ErroValidacaoSerializer,
                 description="Dados inválidos ou recursos insuficientes."
             ),
             409: OpenApiResponse(
@@ -304,18 +308,47 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=["Alocações"])
 @extend_schema_view(
     put=extend_schema(
+        summary="Atualiza uma alocação",
         responses={
+            200: AlocacaoSerializer,
+            400: OpenApiResponse(
+                description="Dados inválidos."
+            ),
+            401: OpenApiResponse(
+                description="Usuário não autenticado."
+            ),
+            403: OpenApiResponse(
+                description="Usuário sem permissão."
+            ),
+            404: OpenApiResponse(
+                description="Alocação não encontrada."
+            ),
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
-                description="A alteração gera conflito de alocação.",
+                description="A alteração gera conflito de alocação."
             ),
         },
     ),
     patch=extend_schema(
+        summary="Atualiza parcialmente uma alocação",
         responses={
+            200: AlocacaoSerializer,
+            400: OpenApiResponse(
+                response=ErroValidacaoSerializer,
+                description="Dados inválidos."
+            ),
+            401: OpenApiResponse(
+                description="Usuário não autenticado."
+            ),
+            403: OpenApiResponse(
+                description="Usuário sem permissão."
+            ),
+            404: OpenApiResponse(
+                description="Alocação não encontrada."
+            ),
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
-                description="A alteração gera conflito de alocação.",
+                description="A alteração gera conflito de alocação."
             ),
         },
     ),
@@ -347,9 +380,17 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     request=TrocaAlocacaoSerializer,
     responses={
         200: OpenApiResponse(
-            description="Alocação atualizada e histórico registrado."
+            response=inline_serializer(
+                name="TrocaAlocacaoResponse",
+                fields={
+                    "alocacao": AlocacaoSerializer(),
+                    "historico": HistoricoSerializer(),
+                },
+            ),
+            description="Alocação atualizada e histórico registrado.",
         ),
         400: OpenApiResponse(
+            response=ErroValidacaoSerializer,
             description="Dados inválidos ou motivo da troca não informado."
         ),
         404: OpenApiResponse(
@@ -412,7 +453,17 @@ class AlocacaoTrocaView(APIView):
 
 @extend_schema(
     tags=["Histórico"],
-    description="Lista o histórico. Aceita o filtro ?alocacao=<id>.",
+    summary="Consulta o histórico de alocações",
+    description="Lista o histórico de alterações das alocações.",
+    parameters=[
+        OpenApiParameter(
+            name="alocacao",
+            type=int,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            description="Identificador da alocação.",
+        ),
+    ],
 )
 class HistoricoListView(generics.ListAPIView):
     serializer_class = HistoricoSerializer
@@ -447,7 +498,22 @@ class HistoricoListView(generics.ListAPIView):
 
 @extend_schema(
     tags=["Painel"],
-    description="Aulas do dia para o painel da TV. Público. Aceita ?data=AAAA-MM-DD.",
+    summary="Consulta o painel público de aulas",
+    description=(
+        "Retorna as aulas de uma determinada data para "
+        "exibição no painel da TV. Caso nenhuma data seja "
+        "informada, retorna as aulas do dia atual. "
+        "Não exige autenticação."
+    ),
+    parameters=[
+        OpenApiParameter(
+            name="data",
+            type=date,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            description="Data da consulta no formato AAAA-MM-DD.",
+        ),
+    ],
     responses={
         200: PainelSerializer,
         400: OpenApiResponse(
@@ -552,10 +618,23 @@ class ProfessorDetailView(generics.RetrieveUpdateDestroyAPIView):
 # ============================================================
 # CONSULTAS DO PROFESSOR
 # ============================================================
-
 @extend_schema(
     tags=["Professores"],
     summary="Consulta as aulas do dia",
+    description=(
+        "Retorna as aulas do dia atual. "
+        "Professores visualizam apenas suas próprias aulas, "
+        "enquanto coordenadores visualizam todas as aulas do dia."
+    ),
+    responses={
+        200: MinhasAulasSerializer(many=True),
+        401: OpenApiResponse(
+            description="Usuário não autenticado."
+        ),
+        403: OpenApiResponse(
+            description="Usuário sem permissão."
+        ),
+    },
 )
 class MinhasAulasDiaView(generics.ListAPIView):
     serializer_class = MinhasAulasSerializer
@@ -584,7 +663,22 @@ class MinhasAulasDiaView(generics.ListAPIView):
 @extend_schema(
     tags=["Professores"],
     summary="Consulta as aulas da semana",
+    description=(
+        "Retorna as aulas da semana atual, de segunda-feira a domingo. "
+        "Professores visualizam apenas suas próprias aulas, "
+        "enquanto coordenadores visualizam todas as aulas da semana."
+    ),
+    responses={
+        200: MinhasAulasSerializer(many=True),
+        401: OpenApiResponse(
+            description="Usuário não autenticado."
+        ),
+        403: OpenApiResponse(
+            description="Usuário sem permissão."
+        ),
+    },
 )
+
 class MinhasAulasSemanaView(generics.ListAPIView):
     serializer_class = MinhasAulasSerializer
     permission_classes = [PodeConsultarPropriasAulas]

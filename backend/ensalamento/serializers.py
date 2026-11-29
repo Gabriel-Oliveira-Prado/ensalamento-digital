@@ -567,3 +567,7 @@ class PainelSerializer(serializers.Serializer):
     aulas = PainelAulaSerializer(many=True)
 
     
+class ErroValidacaoSerializer(serializers.Serializer):
+    erro = serializers.CharField()
+    detalhe = serializers.CharField()
+    campos = serializers.CharField()
