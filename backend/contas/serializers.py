@@ -6,14 +6,21 @@ from .models import Usuario
 
 class UsuarioSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
-        write_only=True,
-        required=False,
-        validators=[validate_password]
+        write_only=True, required=False, validators=[validate_password]
     )
 
     class Meta:
         model = Usuario
-        fields = ["id", "email", "password", "first_name", "last_name", "tipo"]
+        fields = [
+            "id",
+            "email",
+            "password",
+            "nome",
+            "matricula",
+            "first_name",
+            "last_name",
+            "tipo",
+        ]
         read_only_fields = ["id"]
 
     def validate(self, attrs):
@@ -29,9 +36,14 @@ class UsuarioSerializer(serializers.ModelSerializer):
             tipo = attrs["tipo"]
 
             if solicitante.tipo == Usuario.TipoUsuario.ADMINISTRADOR:
-                if tipo not in [Usuario.TipoUsuario.COORDENADOR, Usuario.TipoUsuario.PROFESSOR]:
+                if tipo not in [
+                    Usuario.TipoUsuario.COORDENADOR,
+                    Usuario.TipoUsuario.PROFESSOR,
+                ]:
                     raise serializers.ValidationError(
-                        {"tipo": "Administrador só pode cadastrar coordenadores e professores."}
+                        {
+                            "tipo": "Administrador só pode cadastrar coordenadores e professores."
+                        }
                     )
             elif solicitante.tipo == Usuario.TipoUsuario.COORDENADOR:
                 if tipo != Usuario.TipoUsuario.PROFESSOR:

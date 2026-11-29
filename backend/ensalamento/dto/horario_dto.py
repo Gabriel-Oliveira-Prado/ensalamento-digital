@@ -1,10 +1,11 @@
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import time
 
 
 @dataclass
 class HorarioDTO:
     id: int
-    dia: date
+    dia_semana: int
     hora_inicio: time
     hora_fim: time
+    turno: str

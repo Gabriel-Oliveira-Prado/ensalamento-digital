@@ -1,18 +1,31 @@
 from django.db import models
 
-from .semestre import Semestre
+from .choices import Turno
 
 
 class Turma(models.Model):
-    qtd_aluno = models.PositiveIntegerField()
-    semestre = models.ForeignKey(
-        Semestre,
-        on_delete=models.PROTECT,
-        related_name="turmas",
-    )
+    curso = models.ForeignKey("ensalamento.Curso", on_delete=models.PROTECT)
+    periodo = models.SmallIntegerField()
+    turno = models.CharField(max_length=5, choices=Turno.choices)
+    qtd_aluno = models.IntegerField(null=True, blank=True)
+    grupo = models.SmallIntegerField(default=1)
 
     class Meta:
         db_table = "turma"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(periodo__range=(1, 12)), name="ck_turma_periodo"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(turno__in=Turno.values), name="ck_turma_turno"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(grupo__gte=1), name="ck_turma_grupo"
+            ),
+            models.UniqueConstraint(
+                fields=["curso", "periodo", "turno", "grupo"], name="uq_turma"
+            ),
+        ]
 
     def __str__(self):
-        return f"Turma {self.id} ({self.semestre})"
+        return f"{self.curso} · {self.periodo}º · {self.turno} · grupo {self.grupo}"

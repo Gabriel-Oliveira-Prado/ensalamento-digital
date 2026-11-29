@@ -7,3 +7,6 @@ class SalaDTO:
     capacidade: int
     nome: str
     tipo: str
+    andar: str
+    ativa: bool
+    bloco: str | None = None

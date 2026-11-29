@@ -3,7 +3,6 @@ from django.db import models
 
 
 class UsuarioManager(BaseUserManager):
-
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError("O usuário precisa de um e-mail.")
@@ -31,7 +30,6 @@ class UsuarioManager(BaseUserManager):
 
 
 class Usuario(AbstractUser):
-
     class TipoUsuario(models.TextChoices):
         PROFESSOR = "PROFESSOR", "Professor"
         COORDENADOR = "COORDENADOR", "Coordenador"
@@ -40,8 +38,12 @@ class Usuario(AbstractUser):
     username = None
 
     email = models.EmailField(unique=True)
+    nome = models.CharField(max_length=150, blank=True, default="")
+    matricula = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    password = models.CharField(max_length=255, db_column="senha")
 
     tipo = models.CharField(
+        db_column="tipo_conta",
         max_length=20,
         choices=TipoUsuario.choices,
     )
@@ -50,6 +52,9 @@ class Usuario(AbstractUser):
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
+
+    class Meta:
+        db_table = "usuario"
 
     def __str__(self):
         return self.email

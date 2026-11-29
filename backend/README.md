@@ -15,8 +15,8 @@ No PowerShell, entre na pasta `backend` e crie o ambiente virtual:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-cd backend
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
 ## Banco PostgreSQL
@@ -40,7 +40,7 @@ $env:POSTGRES_HOST="127.0.0.1"
 $env:POSTGRES_PORT="5432"
 ```
 
-O arquivo `.env.example` lista todas as variáveis aceitas. Ele é apenas uma referência: configure as variáveis no terminal, na IDE ou no serviço de hospedagem.
+O arquivo `.env.example` lista as variáveis do banco e da chave do Django. O projeto carrega o arquivo `.env` da pasta backend; variáveis já definidas no ambiente têm precedência.
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
@@ -77,14 +77,46 @@ O projeto disponibiliza três recursos:
 - `/api/docs/` — documentação interativa utilizando Swagger UI.
 - `/api/redoc/` — documentação utilizando ReDoc.
 
+No Swagger, faça login em `/api/auth/token/`, copie `access`, clique em **Authorize** e cole somente o token (sem escrever Bearer). A renovação usa `/api/auth/token/refresh/` com `{"refresh":"..."}`. O painel é público; as rotas de cadastro exigem JWT e autorização por perfil.
+
+Os schemas de login/renovação, respostas de atualização e troca, campos opcionais e filtros de painel/histórico são gerados a partir do contrato atual. A CI valida o schema e detecta alterações não regeneradas no `schema.yml`.
+
 ### Gerar e validar o schema
 
 Para gerar a documentação em formato YAML e validar sua estrutura,
 execute na pasta `backend`:
 
 ```powershell
-python manage.py spectacular --validate --file schema.yml
+python manage.py spectacular --validate --fail-on-warn --file schema.yml
+```
 
+## Usuários de teste para integração
+
+Após aplicar as migrations no banco de desenvolvimento/homologação configurado, execute:
+
+```powershell
+python manage.py criar_usuarios_teste
+```
+
+| Perfil | E-mail padrão | Senha inicial de desenvolvimento |
+| --- | --- | --- |
+| Professor | professor.demo@example.test | IntegracaoProf@2026! |
+| Coordenação | coordenacao.demo@example.test | IntegracaoCoord@2026! |
+
+São contas fictícias de integração, sem acesso de staff ou superusuário. O comando cria o usuário e seu model Professor/Coordenador. Pode ser repetido: preserva vínculos e senhas existentes. Para redefinir explicitamente as senhas de teste, use `python manage.py criar_usuarios_teste --redefinir-senhas`.
+
+Para um professor que já tem aulas, informe seu ID: `python manage.py criar_usuarios_teste --professor-id 12`. O comando recusa substituir o usuário de outro professor. O ID de usuário mostrado na saída é o que o frontend envia em `alocacao.coordenador`; ele pode ser diferente do ID do perfil Coordenador.
+
+Em um banco de domínio vazio, `python manage.py carregar_demo` cria os dados e as duas contas automaticamente. O professor de teste fica com três das seis aulas, permitindo verificar que ele não consulta as aulas do outro professor. A demonstração corresponde ao semestre 2026.2, com aulas às segundas, quartas e sextas; a consulta semanal pode ficar vazia fora desse semestre. Para o painel, um exemplo é `/api/ensalamento/painel/?data=2026-11-30`.
+
+Para um ambiente compartilhado, os responsáveis podem definir e-mails e senhas próprios nas variáveis `TEST_PROFESSOR_EMAIL`, `TEST_PROFESSOR_PASSWORD`, `TEST_COORDENADOR_EMAIL` e `TEST_COORDENADOR_PASSWORD` antes de executar o comando. Senhas não são exibidas na saída. As contas não são criadas ao iniciar o servidor nem por migrations. A execução local não cria usuários automaticamente no banco da Azure: o responsável pelo ambiente precisa executar o comando lá.
+
+Exemplo de login local, depois de iniciar a API:
+
+```powershell
+$body = @{ email = "professor.demo@example.test"; password = "IntegracaoProf@2026!" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/auth/token/" -ContentType "application/json" -Body $body
+```
 
 ## Testes
 
@@ -93,10 +125,14 @@ Para executar rapidamente a suíte com um banco SQLite temporário:
 ```powershell
 $env:DATABASE_ENGINE="sqlite"
 python manage.py check
-python manage.py test
+python manage.py test --settings=config.test_settings
 ```
 
 Para validar a integração com PostgreSQL, mantenha `DATABASE_ENGINE=postgresql`, configure o banco de teste e execute o mesmo comando de testes.
+
+O usuário de testes PostgreSQL precisa poder criar o banco de teste. A CI executa a suíte em PostgreSQL, incluindo concorrência. O SQLite pula os testes de exclusão/concorrência e não substitui essa validação.
+
+Veja [MIGRATIONS.md](MIGRATIONS.md) para atualizar bancos existentes, preparar dados legados, entender as diferenças intencionais em relação ao SQL e carregar uma demonstração com `python manage.py carregar_demo`. O [contrato do frontend](../docs/contrato-frontend.md) descreve os novos campos e as rotas.
 
 ## Rotas principais
 
