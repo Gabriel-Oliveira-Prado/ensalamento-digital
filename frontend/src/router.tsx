@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
+import { ClassroomsForm } from "./components/classrooms.form";
 import { ProtectedRoute } from "./components/protected.route";
 import { AuthLayout } from "./layouts/auth.layout";
 import { DashboardLayout } from "./layouts/dashboard.layout";
@@ -37,7 +38,8 @@ export const router = createBrowserRouter([
                                         element: <RegisterPage />,
                                         children: [
                                             {
-                                                path: "blocos",
+                                                path: "salas",
+                                                element: <ClassroomsForm />,
                                             },
                                         ],
                                     },

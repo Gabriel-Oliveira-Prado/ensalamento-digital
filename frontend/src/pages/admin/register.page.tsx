@@ -2,7 +2,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Separator } from "@/components/ui/separator";
 import { usePageHeaderStore } from "@/stores/header.store";
 import { useEffect, useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 
 type FieldConfig = {
     name: string;
@@ -19,26 +19,20 @@ type EntityConfig = {
 
 const entities: EntityConfig[] = [
     {
-        key: "blocos",
-        label: "Blocos",
-        endpoint: "/blocos",
-        fields: [{ name: "nome", label: "Nome" }],
+        key: "salas",
+        label: "Salas",
+        endpoint: "./salas",
+        fields: [
+            { name: "nome", label: "Nome" },
+            { name: "capacidade", label: "Capacidade", type: "number" },
+            { name: "tipo", label: "Tipo" },
+        ],
     },
     {
         key: "recursos",
         label: "Recursos",
         endpoint: "/ensalamento/recursos/",
         fields: [{ name: "nome", label: "Nome" }],
-    },
-    {
-        key: "salas",
-        label: "Salas",
-        endpoint: "/ensalamento/salas/",
-        fields: [
-            { name: "nome", label: "Nome" },
-            { name: "capacidade", label: "Capacidade", type: "number" },
-            { name: "tipo", label: "Tipo" },
-        ],
     },
     {
         key: "disciplinas",
@@ -72,6 +66,7 @@ export function RegisterPage() {
     const setPageHeader = usePageHeaderStore((state) => state.setPageHeader);
     const resetPageHeader = usePageHeaderStore((state) => state.resetPageHeader);
     const [selectedKey, setSelectedKey] = useState(entities[0].key);
+    const location = useLocation();
 
     useEffect(() => {
         setPageHeader({
@@ -87,6 +82,10 @@ export function RegisterPage() {
         setSelectedKey(item.key);
     };
 
+    if (!location.pathname.split("/")[3]) {
+        return <Navigate to="./salas" />;
+    }
+
     return (
         <div className="flex-1 flex-col">
             <ButtonGroup className="flex *:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-none!">
@@ -94,6 +93,7 @@ export function RegisterPage() {
                     const isActive = selectedKey === item.key;
                     return (
                         <Link
+                            key={item.key}
                             to={item.endpoint}
                             className="text-apoio data-[active=true]:border-b-green-nassau data-[active=true]:text-black-nassau rounded-none border-b-4 border-b-transparent px-8 text-sm hover:bg-transparent data-[active=true]:font-bold"
                             data-active={isActive}
@@ -105,7 +105,7 @@ export function RegisterPage() {
                 })}
             </ButtonGroup>
             <Separator />
-            <div className="">
+            <div className="mt-6 w-full flex-1">
                 <Outlet />
             </div>
         </div>
