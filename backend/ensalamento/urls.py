@@ -27,6 +27,8 @@ from .views import (
     SemestreListCreateView,
     TurmaDetailView,
     TurmaListCreateView,
+    MinhasAulasDiaView,
+    MinhasAulasSemanaView,
 )
 
 
@@ -160,6 +162,18 @@ urlpatterns = [
         "professores/<int:pk>/",
         ProfessorDetailView.as_view(),
         name="professor-detail",
+    ),
+
+    # Consultas do professor
+    path(
+        "professores/minhas-aulas/dia/",
+        MinhasAulasDiaView.as_view(),
+        name="professor-aulas-dia",
+    ),
+    path(
+        "professores/minhas-aulas/semana/",
+        MinhasAulasSemanaView.as_view(),
+        name="professor-aulas-semana",
     ),
 
     # Coordenadores

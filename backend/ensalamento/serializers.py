@@ -487,6 +487,52 @@ class HistoricoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+
+class MinhasAulasSerializer(serializers.ModelSerializer):
+    professor = serializers.CharField(
+        source="professor.nome",
+        read_only=True,
+    )
+
+    disciplina = serializers.CharField(
+        source="disciplina.nome",
+        read_only=True,
+    )
+
+    sala = serializers.CharField(
+        source="sala.nome",
+        read_only=True,
+    )
+
+    dia = serializers.DateField(
+        source="horario.dia",
+        read_only=True,
+    )
+
+    hora_inicio = serializers.TimeField(
+        source="horario.hora_inicio",
+        read_only=True,
+    )
+
+    hora_fim = serializers.TimeField(
+        source="horario.hora_fim",
+        read_only=True,
+    )
+
+    class Meta:
+        model = Alocacao
+        fields = [
+            "id",
+            "professor",
+            "disciplina",
+            "sala",
+            "turma",
+            "dia",
+            "hora_inicio",
+            "hora_fim",
+        ]
+        read_only_fields = fields
+
 # ============================================================
 # PAINEL
 # ============================================================
@@ -513,3 +559,5 @@ class PainelSerializer(serializers.Serializer):
     data = serializers.DateField()
     atualizado_em = serializers.DateTimeField()
     aulas = PainelAulaSerializer(many=True)
+
+    

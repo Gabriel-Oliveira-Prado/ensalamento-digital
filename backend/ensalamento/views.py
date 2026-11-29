@@ -1,5 +1,7 @@
 
-from datetime import date
+from datetime import date, timedelta
+
+from contas.models import Usuario
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -36,6 +38,7 @@ from .permissions import (
     PodeConsultarGerenciarRecursos,
     PodeConsultarGerenciarSalas,
     PodeConsultarGerenciarCadastros,
+    PodeConsultarPropriasAulas,
 )
 
 from .serializers import (
@@ -53,6 +56,7 @@ from .serializers import (
     HistoricoSerializer,
     TrocaAlocacaoSerializer,
     PainelSerializer,
+    MinhasAulasSerializer,
 )
 
 # ============================================================
@@ -493,6 +497,73 @@ class ProfessorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Professor.objects.all()
     serializer_class = ProfessorSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
+
+
+
+# ============================================================
+# CONSULTAS DO PROFESSOR
+# ============================================================
+
+@extend_schema(
+    tags=["Professores"],
+    summary="Consulta as aulas do dia",
+)
+class MinhasAulasDiaView(generics.ListAPIView):
+    serializer_class = MinhasAulasSerializer
+    permission_classes = [PodeConsultarPropriasAulas]
+
+    def get_queryset(self):
+        hoje = timezone.localdate()
+        usuario = self.request.user
+
+        aulas = Alocacao.objects.filter(
+            horario__dia=hoje,
+        )
+
+        if usuario.tipo == Usuario.TipoUsuario.PROFESSOR:
+            aulas = aulas.filter(professor__usuario=usuario)
+
+        return aulas.select_related(
+            "professor",
+            "disciplina",
+            "sala",
+            "turma",
+            "horario",
+        ).order_by("horario__hora_inicio")
+
+
+@extend_schema(
+    tags=["Professores"],
+    summary="Consulta as aulas da semana",
+)
+class MinhasAulasSemanaView(generics.ListAPIView):
+    serializer_class = MinhasAulasSerializer
+    permission_classes = [PodeConsultarPropriasAulas]
+
+    def get_queryset(self):
+        hoje = timezone.localdate()
+        usuario = self.request.user
+
+        inicio_semana = hoje - timedelta(days=hoje.weekday())
+        fim_semana = inicio_semana + timedelta(days=6)
+
+        aulas = Alocacao.objects.filter(
+            horario__dia__range=(inicio_semana, fim_semana),
+        )
+
+        if usuario.tipo == Usuario.TipoUsuario.PROFESSOR:
+            aulas = aulas.filter(professor__usuario=usuario)
+
+        return aulas.select_related(
+            "professor",
+            "disciplina",
+            "sala",
+            "turma",
+            "horario",
+        ).order_by(
+            "horario__dia",
+            "horario__hora_inicio",
+        )
 
 
 # ============================================================
