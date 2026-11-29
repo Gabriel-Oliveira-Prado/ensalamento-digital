@@ -977,12 +977,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/NecessitaDe'
           description: ''
-  /api/ensalamento/necessita-de/{id}/:
+  /api/ensalamento/necessita-de/{disciplina_id}/{recurso_id}/:
     get:
       operationId: ensalamento_necessita_de_retrieve
       parameters:
       - in: path
-        name: id
+        name: disciplina_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: recurso_id
         schema:
           type: integer
         required: true
@@ -1001,7 +1006,12 @@ paths:
       operationId: ensalamento_necessita_de_destroy
       parameters:
       - in: path
-        name: id
+        name: disciplina_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: recurso_id
         schema:
           type: integer
         required: true
@@ -1120,12 +1130,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/Possui'
           description: ''
-  /api/ensalamento/possui/{id}/:
+  /api/ensalamento/possui/{sala_id}/{recurso_id}/:
     get:
       operationId: ensalamento_possui_retrieve
       parameters:
       - in: path
-        name: id
+        name: recurso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
         schema:
           type: integer
         required: true
@@ -1144,7 +1159,12 @@ paths:
       operationId: ensalamento_possui_destroy
       parameters:
       - in: path
-        name: id
+        name: recurso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
         schema:
           type: integer
         required: true
@@ -1504,12 +1524,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SalaCurso'
           description: ''
-  /api/ensalamento/sala-cursos/{id}/:
+  /api/ensalamento/sala-cursos/{sala_id}/{curso_id}/:
     get:
       operationId: ensalamento_sala_cursos_retrieve
       parameters:
       - in: path
-        name: id
+        name: curso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
         schema:
           type: integer
         required: true
@@ -1528,7 +1553,12 @@ paths:
       operationId: ensalamento_sala_cursos_destroy
       parameters:
       - in: path
-        name: id
+        name: curso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
         schema:
           type: integer
         required: true
@@ -1860,6 +1890,79 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/solicitacoes-troca/:
+    get:
+      operationId: ensalamento_solicitacoes_troca_list
+      tags:
+      - ensalamento
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SolicitacaoTroca'
+          description: ''
+    post:
+      operationId: ensalamento_solicitacoes_troca_create
+      tags:
+      - ensalamento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitacaoTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SolicitacaoTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SolicitacaoTroca'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitacaoTroca'
+          description: ''
+  /api/ensalamento/solicitacoes-troca/{id}/decisao/:
+    post:
+      operationId: ensalamento_solicitacoes_troca_decisao_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ensalamento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisaoTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisaoTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisaoTroca'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisaoTrocaResponse'
+          description: ''
   /api/ensalamento/turmas/:
     get:
       operationId: ensalamento_turmas_list
@@ -2165,11 +2268,11 @@ components:
           nullable: true
         disciplina:
           type: integer
+        semestre:
+          type: integer
         coordenador:
           type: integer
           nullable: true
-        semestre:
-          type: integer
         aviso_capacidade:
           type: string
           nullable: true
@@ -2190,9 +2293,14 @@ components:
         nome:
           type: string
           maxLength: 150
+        email:
+          type: string
+          format: email
+          readOnly: true
         usuario:
           type: integer
       required:
+      - email
       - id
       - nome
       - usuario
@@ -2216,26 +2324,56 @@ components:
       - area
       - id
       - nome
+    DecisaoEnum:
+      enum:
+      - Aprovada
+      - Recusada
+      type: string
+      description: |-
+        * `Aprovada` - Aprovada
+        * `Recusada` - Recusada
+    DecisaoTroca:
+      type: object
+      properties:
+        decisao:
+          $ref: '#/components/schemas/DecisaoEnum'
+      required:
+      - decisao
+    DecisaoTrocaResponse:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        solicitacao:
+          $ref: '#/components/schemas/SolicitacaoTroca'
+      required:
+      - mensagem
+      - solicitacao
     Disciplina:
       type: object
       properties:
         id:
           type: integer
           readOnly: true
+        curso:
+          type: integer
         nome:
           type: string
           maxLength: 150
-        curso:
-          type: integer
         codigo:
           type: string
           nullable: true
           maxLength: 20
         carga_horaria:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
           nullable: true
+        recursos:
+          type: array
+          items:
+            type: integer
       required:
       - curso
       - id
@@ -2334,12 +2472,22 @@ components:
         disciplina:
           type: string
           readOnly: true
+        dados_anteriores:
+          readOnly: true
+        dados_novos:
+          readOnly: true
+        realizado_por:
+          type: integer
+          readOnly: true
       required:
       - alocacao
+      - dados_anteriores
+      - dados_novos
       - data_alteracao
       - disciplina
       - id
       - motivo
+      - realizado_por
       - sala
       - sala_anterior
       - sala_nova
@@ -2428,16 +2576,12 @@ components:
     NecessitaDe:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         disciplina:
           type: integer
         recurso:
           type: integer
       required:
       - disciplina
-      - id
       - recurso
     Notificacao:
       type: object
@@ -2535,11 +2679,11 @@ components:
           nullable: true
         disciplina:
           type: integer
+        semestre:
+          type: integer
         coordenador:
           type: integer
           nullable: true
-        semestre:
-          type: integer
         aviso_capacidade:
           type: string
           nullable: true
@@ -2553,6 +2697,10 @@ components:
         nome:
           type: string
           maxLength: 150
+        email:
+          type: string
+          format: email
+          readOnly: true
         usuario:
           type: integer
     PatchedCurso:
@@ -2577,20 +2725,25 @@ components:
         id:
           type: integer
           readOnly: true
+        curso:
+          type: integer
         nome:
           type: string
           maxLength: 150
-        curso:
-          type: integer
         codigo:
           type: string
           nullable: true
           maxLength: 20
         carga_horaria:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
           nullable: true
+        recursos:
+          type: array
+          items:
+            type: integer
     PatchedHorario:
       type: object
       properties:
@@ -2647,10 +2800,6 @@ components:
         nome:
           type: string
           maxLength: 80
-        capacidade:
-          type: integer
-          maximum: 2147483647
-          minimum: -2147483648
         tipo:
           $ref: '#/components/schemas/SalaTipoEnum'
         bloco:
@@ -2660,8 +2809,21 @@ components:
         andar:
           type: string
           maxLength: 20
+        capacidade:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
         ativa:
           type: boolean
+        cursos:
+          type: array
+          items:
+            type: integer
+        recursos:
+          type: array
+          items:
+            type: integer
     PatchedSemestre:
       type: object
       properties:
@@ -2670,13 +2832,14 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 32767
-          minimum: -32768
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         periodo:
           allOf:
           - $ref: '#/components/schemas/PeriodoEnum'
-          minimum: -32768
-          maximum: 32767
+          minimum: -9223372036854775808
+          maximum: 9223372036854775807
         data_inicio:
           type: string
           format: date
@@ -2701,12 +2864,14 @@ components:
           $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
         grupo:
           type: integer
           minimum: 1
+          default: 1
     PatchedUsuario:
       type: object
       properties:
@@ -2723,18 +2888,15 @@ components:
         nome:
           type: string
           maxLength: 150
+        first_name:
+          type: string
+        last_name:
+          type: string
+          writeOnly: true
         matricula:
           type: string
           nullable: true
           maxLength: 20
-        first_name:
-          type: string
-          title: Primeiro nome
-          maxLength: 150
-        last_name:
-          type: string
-          title: Último nome
-          maxLength: 150
         tipo:
           $ref: '#/components/schemas/UsuarioTipoEnum'
     PeriodoEnum:
@@ -2748,15 +2910,11 @@ components:
     Possui:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         sala:
           type: integer
         recurso:
           type: integer
       required:
-      - id
       - recurso
       - sala
     Professor:
@@ -2811,10 +2969,6 @@ components:
         nome:
           type: string
           maxLength: 80
-        capacidade:
-          type: integer
-          maximum: 2147483647
-          minimum: -2147483648
         tipo:
           $ref: '#/components/schemas/SalaTipoEnum'
         bloco:
@@ -2824,8 +2978,21 @@ components:
         andar:
           type: string
           maxLength: 20
+        capacidade:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
         ativa:
           type: boolean
+        cursos:
+          type: array
+          items:
+            type: integer
+        recursos:
+          type: array
+          items:
+            type: integer
       required:
       - andar
       - capacidade
@@ -2835,16 +3002,12 @@ components:
     SalaCurso:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         sala:
           type: integer
         curso:
           type: integer
       required:
       - curso
-      - id
       - sala
     SalaTipoEnum:
       enum:
@@ -2884,13 +3047,14 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 32767
-          minimum: -32768
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         periodo:
           allOf:
           - $ref: '#/components/schemas/PeriodoEnum'
-          minimum: -32768
-          maximum: 32767
+          minimum: -9223372036854775808
+          maximum: 9223372036854775807
         data_inicio:
           type: string
           format: date
@@ -2915,6 +3079,62 @@ components:
         * `encerrada` - encerrada
         * `em_andamento` - em_andamento
         * `proxima` - proxima
+    SolicitacaoTroca:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        data_solicitacao:
+          type: string
+          format: date
+          readOnly: true
+        alocacao_origem:
+          type: integer
+        alocacao_destino:
+          type: integer
+          nullable: true
+        professor:
+          type: integer
+          readOnly: true
+        sala_desejada:
+          type: integer
+        tipo_troca:
+          $ref: '#/components/schemas/TipoTrocaEnum'
+        motivo:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+      required:
+      - alocacao_origem
+      - data_solicitacao
+      - id
+      - motivo
+      - professor
+      - status
+      - tipo_troca
+    StatusEnum:
+      enum:
+      - Pendente
+      - Aprovada
+      - Recusada
+      type: string
+      description: |-
+        * `Pendente` - Pendente
+        * `Aprovada` - Aprovada
+        * `Recusada` - Recusada
+    TipoTrocaEnum:
+      enum:
+      - SALA
+      - HORARIO
+      - AMBOS
+      type: string
+      description: |-
+        * `SALA` - Sala
+        * `HORARIO` - Horário
+        * `AMBOS` - Sala e Horário
     TokenAcesso:
       type: object
       properties:
@@ -2975,12 +3195,14 @@ components:
           $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
           nullable: true
         grupo:
           type: integer
           minimum: 1
+          default: 1
       required:
       - curso
       - id
@@ -3012,18 +3234,15 @@ components:
         nome:
           type: string
           maxLength: 150
+        first_name:
+          type: string
+        last_name:
+          type: string
+          writeOnly: true
         matricula:
           type: string
           nullable: true
           maxLength: 20
-        first_name:
-          type: string
-          title: Primeiro nome
-          maxLength: 150
-        last_name:
-          type: string
-          title: Último nome
-          maxLength: 150
         tipo:
           $ref: '#/components/schemas/UsuarioTipoEnum'
       required:

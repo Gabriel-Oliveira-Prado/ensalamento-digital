@@ -1,10 +1,13 @@
 from django.db import models
-
 from .choices import Turno
 
 
 class Turma(models.Model):
-    curso = models.ForeignKey("ensalamento.Curso", on_delete=models.PROTECT)
+    curso = models.ForeignKey(
+        "Curso",
+        on_delete=models.PROTECT,
+        related_name="turmas",
+    )
     periodo = models.SmallIntegerField()
     turno = models.CharField(max_length=5, choices=Turno.choices)
     qtd_aluno = models.IntegerField(null=True, blank=True)
@@ -23,7 +26,8 @@ class Turma(models.Model):
                 condition=models.Q(grupo__gte=1), name="ck_turma_grupo"
             ),
             models.UniqueConstraint(
-                fields=["curso", "periodo", "turno", "grupo"], name="uq_turma"
+                fields=["curso", "periodo", "turno", "grupo"],
+                name="uq_turma",
             ),
         ]
 

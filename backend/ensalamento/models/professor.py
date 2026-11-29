@@ -7,13 +7,13 @@ from contas.models import Usuario
 
 class Professor(models.Model):
     nome = models.CharField(max_length=150)
-    email = models.EmailField(unique=True, null=True, blank=True)
+    email = models.EmailField(max_length=254, unique=True, null=True, blank=True)
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
+        related_name="professor",
         null=True,
         blank=True,
-        related_name="professor",
         limit_choices_to={"tipo": Usuario.TipoUsuario.PROFESSOR},
     )
 

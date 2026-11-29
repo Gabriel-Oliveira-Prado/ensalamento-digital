@@ -160,3 +160,18 @@ python manage.py check
 python manage.py test
 python manage.py spectacular --file openapi.yml --validate
 ```
+
+## Sprint 4 — fluxo de solicitação de troca
+
+Endpoints (com prefixo `/api/ensalamento/`):
+
+- `GET /solicitacoes-troca/`: lista solicitações do professor autenticado; coordenação e administração visualizam todas.
+- `POST /solicitacoes-troca/`: professor cria solicitação. Campos: `alocacao_origem`, `alocacao_destino`, `tipo_troca` (`SALA`, `HORARIO` ou `AMBOS`) e `motivo`.
+- `POST /solicitacoes-troca/{id}/decisao/`: coordenação ou administração envia `{"decisao":"APROVADA"}` ou `{"decisao":"RECUSADA"}`. Uma solicitação só pode ser decidida uma vez.
+- `GET /historico/`: inclui os campos `dados_anteriores`, `dados_novos` e `realizado_por`, além dos dados já existentes. Continua aceitando `?alocacao=<id>`.
+
+A aprovação valida conflitos de sala, professor e turma e os recursos exigidos pela disciplina. A alteração das alocações, os registros de histórico e a decisão são feitos na mesma transação. A recusa não altera as alocações nem cria histórico de mudança.
+
+As migrations reconciliam o histórico Django com o schema existente sem recriar tabelas nem apagar dados. Antes de migrar uma base legada que não tenha o schema de `database/01_schema.sql`, verifique e preencha valores obrigatórios sem origem conhecida; a migration interrompe a execução se encontrar registros incompletos. Nunca execute `database/01_schema.sql` em uma base com dados, pois o script de desenvolvimento recria as tabelas.
+
+Após validar a configuração do banco, execute `python manage.py migrate`, depois `python manage.py test ensalamento.test_sprint4` e `python manage.py test`. Para validar os guards concorrentes, a suíte PostgreSQL também inclui `ensalamento.test_postgresql_constraints`. Para atualizar o Swagger: `python manage.py spectacular --validate --file schema.yml`.

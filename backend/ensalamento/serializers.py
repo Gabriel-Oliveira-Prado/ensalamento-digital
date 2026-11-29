@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 
 from config.exceptions import ConflitoEnsalamento
@@ -6,6 +7,7 @@ from config.exceptions import ConflitoEnsalamento
 from .models import (
     Alocacao,
     Coordenador,
+    Curso,
     Disciplina,
     Dispositivo,
     Historico,
@@ -16,10 +18,9 @@ from .models import (
     Professor,
     Recurso,
     Sala,
+    SalaCurso,
     Semestre,
     Turma,
-    Curso,
-    SalaCurso,
 )
 
 
@@ -28,19 +29,10 @@ class ErroConflitoSerializer(serializers.Serializer):
     detalhe = serializers.CharField()
 
 
-class CursoSerializer(serializers.ModelSerializer):
-    def validate_sigla(self, value):
-        return value or None
-
-    class Meta:
-        model = Curso
-        fields = ["id", "nome", "sigla", "area"]
-
-
 class SalaCursoSerializer(serializers.ModelSerializer):
     class Meta:
         model = SalaCurso
-        fields = ["id", "sala", "curso"]
+        fields = ["sala", "curso"]
 
 
 class RecursoSerializer(serializers.ModelSerializer):
@@ -56,10 +48,54 @@ class RecursoSerializer(serializers.ModelSerializer):
         return value
 
 
+class CursoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Curso
+        fields = ["id", "nome", "sigla", "area"]
+        read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        for field in ("nome", "sigla", "area"):
+            if field in attrs and attrs[field] is not None:
+                attrs[field] = attrs[field].strip()
+        if "nome" in attrs and not attrs["nome"]:
+            raise serializers.ValidationError(
+                {"nome": "O nome do curso não pode ficar vazio."}
+            )
+        if "area" in attrs and not attrs["area"]:
+            raise serializers.ValidationError(
+                {"area": "A área do curso não pode ficar vazia."}
+            )
+        if "sigla" in attrs and attrs["sigla"] == "":
+            attrs["sigla"] = None
+        return attrs
+
+
 class SalaSerializer(serializers.ModelSerializer):
+    cursos = serializers.PrimaryKeyRelatedField(
+        queryset=Curso.objects.all(),
+        many=True,
+        required=False,
+    )
+    recursos = serializers.PrimaryKeyRelatedField(
+        queryset=Recurso.objects.all(),
+        many=True,
+        required=False,
+    )
+
     class Meta:
         model = Sala
-        fields = ["id", "nome", "capacidade", "tipo", "bloco", "andar", "ativa"]
+        fields = [
+            "id",
+            "nome",
+            "tipo",
+            "bloco",
+            "andar",
+            "capacidade",
+            "ativa",
+            "cursos",
+            "recursos",
+        ]
         read_only_fields = ["id"]
 
     def validate_nome(self, value):
@@ -79,6 +115,37 @@ class SalaSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("A capacidade deve ser maior que zero.")
         return value
 
+    @transaction.atomic
+    def create(self, validated_data):
+        cursos = validated_data.pop("cursos", [])
+        recursos = validated_data.pop("recursos", [])
+        sala = super().create(validated_data)
+        SalaCurso.objects.bulk_create([
+            SalaCurso(sala=sala, curso=curso) for curso in cursos
+        ])
+        Possui.objects.bulk_create([
+            Possui(sala=sala, recurso=recurso) for recurso in recursos
+        ])
+        return sala
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        cursos = validated_data.pop("cursos", None)
+        recursos = validated_data.pop("recursos", None)
+        instance = super().update(instance, validated_data)
+        if cursos is not None:
+            SalaCurso.objects.filter(sala=instance).delete()
+            SalaCurso.objects.bulk_create([
+                SalaCurso(sala=instance, curso=curso) for curso in cursos
+            ])
+        if recursos is not None:
+            Possui.objects.filter(sala=instance).delete()
+            Possui.objects.bulk_create([
+                Possui(sala=instance, recurso=recurso)
+                for recurso in recursos
+            ])
+        return instance
+
 
 class DisciplinaSerializer(serializers.ModelSerializer):
     def validate_codigo(self, value):
@@ -91,9 +158,15 @@ class DisciplinaSerializer(serializers.ModelSerializer):
             )
         return value
 
+    recursos = serializers.PrimaryKeyRelatedField(
+        queryset=Recurso.objects.all(),
+        many=True,
+        required=False,
+    )
+
     class Meta:
         model = Disciplina
-        fields = ["id", "nome", "curso", "codigo", "carga_horaria"]
+        fields = ["id", "curso", "nome", "codigo", "carga_horaria", "recursos"]
         read_only_fields = ["id"]
 
     def validate_nome(self, value):
@@ -103,6 +176,28 @@ class DisciplinaSerializer(serializers.ModelSerializer):
                 "O nome da disciplina não pode ficar vazio."
             )
         return value
+
+    @transaction.atomic
+    def create(self, validated_data):
+        recursos = validated_data.pop("recursos", [])
+        disciplina = super().create(validated_data)
+        NecessitaDe.objects.bulk_create([
+            NecessitaDe(disciplina=disciplina, recurso=recurso)
+            for recurso in recursos
+        ])
+        return disciplina
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        recursos = validated_data.pop("recursos", None)
+        instance = super().update(instance, validated_data)
+        if recursos is not None:
+            NecessitaDe.objects.filter(disciplina=instance).delete()
+            NecessitaDe.objects.bulk_create([
+                NecessitaDe(disciplina=instance, recurso=recurso)
+                for recurso in recursos
+            ])
+        return instance
 
 
 class SemestreSerializer(serializers.ModelSerializer):
@@ -137,7 +232,7 @@ class SemestreSerializer(serializers.ModelSerializer):
 
 class TurmaSerializer(serializers.ModelSerializer):
     periodo = serializers.IntegerField(min_value=1, max_value=12)
-    grupo = serializers.IntegerField(min_value=1, required=False)
+    grupo = serializers.IntegerField(min_value=1, required=False, default=1)
 
     class Meta:
         model = Turma
@@ -188,8 +283,7 @@ class HorarioSerializer(serializers.ModelSerializer):
 class PossuiSerializer(serializers.ModelSerializer):
     class Meta:
         model = Possui
-        fields = ["id", "sala", "recurso"]
-        read_only_fields = ["id"]
+        fields = ["sala", "recurso"]
 
     def validate(self, attrs):
         sala = attrs.get("sala", getattr(self.instance, "sala", None))
@@ -217,8 +311,7 @@ class PossuiSerializer(serializers.ModelSerializer):
 class NecessitaDeSerializer(serializers.ModelSerializer):
     class Meta:
         model = NecessitaDe
-        fields = ["id", "disciplina", "recurso"]
-        read_only_fields = ["id"]
+        fields = ["disciplina", "recurso"]
 
     def validate(self, attrs):
         disciplina = attrs.get(
@@ -276,28 +369,26 @@ class ProfessorSerializer(serializers.ModelSerializer):
         return usuario
 
 
-class CoordenadorSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Coordenador
-        fields = ["id", "nome", "usuario"]
-        read_only_fields = ["id"]
+class CoordenadorSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    nome = serializers.CharField(max_length=150)
+    email = serializers.EmailField(read_only=True)
+    usuario = serializers.PrimaryKeyRelatedField(
+        queryset=Coordenador.objects.all(),
+    )
 
-    def validate_nome(self, value):
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError(
-                "O nome do coordenador não pode ficar vazio."
-            )
-        return value
-
-    def validate_usuario(self, usuario):
-        from contas.models import Usuario
-
-        if usuario.tipo != Usuario.TipoUsuario.COORDENADOR:
-            raise serializers.ValidationError(
-                "O usuário vinculado deve ter o tipo COORDENADOR."
-            )
+    def create(self, validated_data):
+        usuario = validated_data["usuario"]
+        usuario.nome = validated_data["nome"]
+        usuario.save(update_fields=["nome"])
         return usuario
+
+    def update(self, instance, validated_data):
+        usuario = validated_data.get("usuario", instance)
+        usuario.nome = validated_data.get("nome", usuario.nome)
+        usuario.save(update_fields=["nome"])
+        instance = usuario
+        return instance
 
 
 class AlocacaoSerializer(serializers.ModelSerializer):
@@ -305,6 +396,7 @@ class AlocacaoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Alocacao
+        validators = []
         fields = [
             "id",
             "horario",
@@ -312,8 +404,8 @@ class AlocacaoSerializer(serializers.ModelSerializer):
             "sala",
             "turma",
             "disciplina",
-            "coordenador",
             "semestre",
+            "coordenador",
             "aviso_capacidade",
         ]
         read_only_fields = ["id", "aviso_capacidade"]
@@ -323,12 +415,15 @@ class AlocacaoSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_aviso_capacidade(self, obj):
         if (
-            obj.turma
-            and obj.sala
+            obj.turma_id
             and obj.turma.qtd_aluno is not None
+            and obj.sala_id
             and obj.turma.qtd_aluno > obj.sala.capacidade
         ):
-            return "A quantidade de alunos da turma é maior que a capacidade da sala."
+            return (
+                "A quantidade de alunos da turma é maior "
+                "que a capacidade da sala."
+            )
 
         return None
 
@@ -348,6 +443,10 @@ class AlocacaoSerializer(serializers.ModelSerializer):
         turma = attrs.get(
             "turma",
             getattr(self.instance, "turma", None),
+        )
+        semestre = attrs.get(
+            "semestre",
+            getattr(self.instance, "semestre", None),
         )
         disciplina = attrs.get(
             "disciplina",
@@ -513,6 +612,10 @@ class TrocaAlocacaoSerializer(serializers.Serializer):
 
 
 class HistoricoSerializer(serializers.ModelSerializer):
+    usuario = serializers.PrimaryKeyRelatedField(
+        source="realizado_por",
+        read_only=True,
+    )
     sala = serializers.CharField(
         source="alocacao.sala.nome",
         read_only=True,
@@ -536,6 +639,9 @@ class HistoricoSerializer(serializers.ModelSerializer):
             "sala_nova",
             "sala",
             "disciplina",
+            "dados_anteriores",
+            "dados_novos",
+            "realizado_por",
         ]
         read_only_fields = fields
 

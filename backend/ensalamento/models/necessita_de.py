@@ -5,17 +5,17 @@ from .recurso import Recurso
 
 
 class NecessitaDe(models.Model):
-    recurso = models.ForeignKey(
-        Recurso, on_delete=models.CASCADE, related_name="disciplinas_necessitantes"
-    )
+    pk = models.CompositePrimaryKey("disciplina", "recurso")
     disciplina = models.ForeignKey(
-        Disciplina, on_delete=models.CASCADE, related_name="recursos_necessarios"
+        Disciplina,
+        on_delete=models.CASCADE,
+        related_name="recursos_necessarios",
+    )
+    recurso = models.ForeignKey(
+        Recurso,
+        on_delete=models.CASCADE,
+        related_name="disciplinas_necessitantes",
     )
 
     class Meta:
         db_table = "disciplina_recurso"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["recurso", "disciplina"], name="uq_necessita_recurso_disciplina"
-            )
-        ]

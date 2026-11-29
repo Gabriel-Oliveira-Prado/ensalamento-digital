@@ -41,6 +41,46 @@ def main():
     def modelo(nome):
         return apps.get_model("ensalamento", nome)
 
+    def inserir_legacy(tabela, **valores):
+        quote = connection.ops.quote_name
+        colunas = list(valores)
+        parametros = [valores[coluna] for coluna in colunas]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {quote(tabela)} "
+                f"({', '.join(quote(coluna) for coluna in colunas)}) "
+                f"VALUES ({', '.join(['%s'] * len(colunas))})",
+                parametros,
+            )
+            return cursor.lastrowid
+
+    def garantir_coluna_legada(tabela, coluna, definicao):
+        quote = connection.ops.quote_name
+        with connection.cursor() as cursor:
+            existentes = {
+                item.name
+                for item in connection.introspection.get_table_description(
+                    cursor,
+                    tabela,
+                )
+            }
+        if coluna not in existentes:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    f"ALTER TABLE {quote(tabela)} "
+                    f"ADD COLUMN {quote(coluna)} {definicao}"
+                )
+
+    for tabela, coluna, definicao in [
+        ("professor", "email", "varchar(254)"),
+        ("professor", "senha", "varchar(128)"),
+        ("coordenador", "email", "varchar(254)"),
+        ("coordenador", "senha", "varchar(128)"),
+        ("turma", "ano", "integer"),
+        ("turma", "periodo", "integer"),
+    ]:
+        garantir_coluna_legada(tabela, coluna, definicao)
+
     User = apps.get_model("contas", "Usuario")
     User.objects.create(
         id=7,
@@ -54,14 +94,34 @@ def main():
         tipo="COORDENADOR",
         password="!inutilizavel",
     )
-    professor = modelo("Professor").objects.create(
-        nome="Professor Legado", matricula=123
+    professor = modelo("Professor").objects.get(
+        pk=inserir_legacy(
+            "professor",
+            email="prof-legado@example.test",
+            nome="Professor Legado",
+            matricula=123,
+            senha="!inutilizavel",
+        )
     )
-    coordenador = modelo("Coordenador").objects.create(nome="Coordenador Legado")
+    coordenador = modelo("Coordenador").objects.get(
+        pk=inserir_legacy(
+            "coordenador",
+            nome="Coordenador Legado",
+            email="coord-legado@example.test",
+            senha="!inutilizavel",
+        )
+    )
     semestre = modelo("Semestre").objects.create(
         ano=2026, periodo=2, data_inicio=date(2026, 7, 1), data_fim=date(2026, 12, 31)
     )
-    turma = modelo("Turma").objects.create(qtd_aluno=25)
+    turma = modelo("Turma").objects.get(
+        pk=inserir_legacy(
+            "turma",
+            qtd_aluno=25,
+            ano=2026,
+            periodo=2,
+        )
+    )
     sala = modelo("Sala").objects.create(
         nome="A101", tipo="Sala de aula", capacidade=40
     )

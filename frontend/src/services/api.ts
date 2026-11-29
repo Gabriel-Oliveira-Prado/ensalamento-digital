@@ -69,7 +69,7 @@ function refreshAccessToken() {
             }
 
             const { data } = await axios.post<{ access: string; refresh: string }>(
-                `${api.defaults.baseURL}/auth/token/`,
+                `${api.defaults.baseURL}/auth/token/refresh/`,
                 { refresh }
             );
 

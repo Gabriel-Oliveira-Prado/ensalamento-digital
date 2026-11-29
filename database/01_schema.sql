@@ -151,9 +151,9 @@ CREATE TABLE historico (
 -- RESTRIÇÕES DE CONFLITO (pedidas no Passo 3)
 -- sala, turma e professor não podem repetir o mesmo horário no semestre
 -- ---------------------------------------------------------------------
-ALTER TABLE alocacao ADD CONSTRAINT uq_sala_horario  UNIQUE (sala_id,      horario_id, semestre_id);
-ALTER TABLE alocacao ADD CONSTRAINT uq_turma_horario UNIQUE (turma_id,     horario_id, semestre_id);
-ALTER TABLE alocacao ADD CONSTRAINT uq_prof_horario  UNIQUE (professor_id, horario_id, semestre_id);
+ALTER TABLE alocacao ADD CONSTRAINT uq_sala_horario  UNIQUE (sala_id,      horario_id, semestre_id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE alocacao ADD CONSTRAINT uq_turma_horario UNIQUE (turma_id,     horario_id, semestre_id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE alocacao ADD CONSTRAINT uq_prof_horario  UNIQUE (professor_id, horario_id, semestre_id) DEFERRABLE INITIALLY DEFERRED;
 -- (valores NULL nunca colidem: aulas ainda sem sala não bloqueiam umas às outras)
 
 ALTER TABLE sala    ADD CONSTRAINT ck_capacidade CHECK (capacidade > 0);
@@ -176,6 +176,236 @@ ALTER TABLE semestre ADD CONSTRAINT ck_semestre_per   CHECK (periodo IN (1, 2));
 ALTER TABLE semestre ADD CONSTRAINT ck_semestre_datas CHECK (data_fim IS NULL OR data_inicio IS NULL OR data_fim >= data_inicio);
 ALTER TABLE disciplina ADD CONSTRAINT ck_carga_horaria CHECK (carga_horaria IS NULL OR carga_horaria > 0);
 ALTER TABLE solicitacao_troca ADD CONSTRAINT ck_troca_destino CHECK (alocacao_destino_id IS NULL OR alocacao_destino_id <> alocacao_origem_id);
+
+-- A consulta abaixo valida intervalos parcialmente sobrepostos no banco.
+-- Advisory locks serializam escritas concorrentes para cada recurso, semestre e dia.
+CREATE OR REPLACE FUNCTION ensalamento_allocation_lock_keys(
+    p_semestre integer,
+    p_dia smallint,
+    p_sala integer,
+    p_professor integer,
+    p_turma integer
+) RETURNS bigint[]
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_locks bigint[] := ARRAY[]::bigint[];
+BEGIN
+    IF p_sala IS NOT NULL THEN
+        v_locks := array_append(v_locks, hashtextextended(
+            format('%s:%s:sala:%s', p_semestre, p_dia, p_sala), 0
+        ));
+    END IF;
+    IF p_professor IS NOT NULL THEN
+        v_locks := array_append(v_locks, hashtextextended(
+            format('%s:%s:professor:%s', p_semestre, p_dia, p_professor), 0
+        ));
+    END IF;
+    IF p_turma IS NOT NULL THEN
+        v_locks := array_append(v_locks, hashtextextended(
+            format('%s:%s:turma:%s', p_semestre, p_dia, p_turma), 0
+        ));
+    END IF;
+    RETURN v_locks;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION ensalamento_lock_allocation_conflicts()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_horarios integer[];
+    v_old_day smallint;
+    v_new_day smallint;
+    v_locks bigint[] := ARRAY[]::bigint[];
+    v_lock bigint;
+BEGIN
+    v_horarios := ARRAY[NEW.horario_id];
+    IF TG_OP = 'UPDATE' THEN
+        v_horarios := array_append(v_horarios, OLD.horario_id);
+    END IF;
+
+    PERFORM 1
+    FROM horario
+    WHERE id = ANY(v_horarios)
+    ORDER BY id
+    FOR SHARE;
+
+    SELECT dia_semana
+    INTO v_new_day
+    FROM horario
+    WHERE id = NEW.horario_id;
+
+    IF TG_OP = 'UPDATE' THEN
+        SELECT dia_semana
+        INTO v_old_day
+        FROM horario
+        WHERE id = OLD.horario_id;
+        v_locks := v_locks || ensalamento_allocation_lock_keys(
+            OLD.semestre_id, v_old_day, OLD.sala_id,
+            OLD.professor_id, OLD.turma_id
+        );
+    END IF;
+
+    v_locks := v_locks || ensalamento_allocation_lock_keys(
+        NEW.semestre_id, v_new_day, NEW.sala_id,
+        NEW.professor_id, NEW.turma_id
+    );
+
+    FOR v_lock IN
+        SELECT DISTINCT lock_id
+        FROM unnest(v_locks) AS locks(lock_id)
+        ORDER BY lock_id
+    LOOP
+        PERFORM pg_advisory_xact_lock(v_lock);
+    END LOOP;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION ensalamento_check_allocation_overlap()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_allocation alocacao%ROWTYPE;
+    v_day smallint;
+    v_start time;
+    v_end time;
+BEGIN
+    SELECT *
+    INTO v_allocation
+    FROM alocacao
+    WHERE id = NEW.id;
+
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT dia_semana, hora_inicio, hora_fim
+    INTO v_day, v_start, v_end
+    FROM horario
+    WHERE id = v_allocation.horario_id;
+
+    IF EXISTS (
+        SELECT 1
+        FROM alocacao other
+        JOIN horario other_horario ON other_horario.id = other.horario_id
+        WHERE other.semestre_id = v_allocation.semestre_id
+          AND other.id <> v_allocation.id
+          AND other_horario.dia_semana = v_day
+          AND other_horario.hora_inicio < v_end
+          AND other_horario.hora_fim > v_start
+          AND (
+                (v_allocation.sala_id IS NOT NULL
+                 AND other.sala_id = v_allocation.sala_id)
+             OR other.professor_id = v_allocation.professor_id
+             OR (v_allocation.turma_id IS NOT NULL
+                 AND other.turma_id = v_allocation.turma_id)
+          )
+    ) THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '23P01',
+            CONSTRAINT = 'ex_alocacao_conflito_sobreposicao',
+            MESSAGE = 'Alocacao conflicts with another allocation in the same semester and time range';
+    END IF;
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION ensalamento_check_schedule_overlap()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_allocation record;
+    v_locks bigint[] := ARRAY[]::bigint[];
+    v_lock bigint;
+BEGIN
+    IF OLD.dia_semana IS NOT DISTINCT FROM NEW.dia_semana
+       AND OLD.hora_inicio IS NOT DISTINCT FROM NEW.hora_inicio
+       AND OLD.hora_fim IS NOT DISTINCT FROM NEW.hora_fim THEN
+        RETURN NEW;
+    END IF;
+
+    FOR v_allocation IN
+        SELECT *
+        FROM alocacao
+        WHERE horario_id = OLD.id
+        ORDER BY id
+    LOOP
+        v_locks := v_locks || ensalamento_allocation_lock_keys(
+            v_allocation.semestre_id, OLD.dia_semana,
+            v_allocation.sala_id, v_allocation.professor_id,
+            v_allocation.turma_id
+        );
+        v_locks := v_locks || ensalamento_allocation_lock_keys(
+            v_allocation.semestre_id, NEW.dia_semana,
+            v_allocation.sala_id, v_allocation.professor_id,
+            v_allocation.turma_id
+        );
+    END LOOP;
+
+    FOR v_lock IN
+        SELECT DISTINCT lock_id
+        FROM unnest(v_locks) AS locks(lock_id)
+        ORDER BY lock_id
+    LOOP
+        PERFORM pg_advisory_xact_lock(v_lock);
+    END LOOP;
+
+    FOR v_allocation IN
+        SELECT *
+        FROM alocacao
+        WHERE horario_id = OLD.id
+        ORDER BY id
+    LOOP
+        IF EXISTS (
+            SELECT 1
+            FROM alocacao other
+            JOIN horario other_horario ON other_horario.id = other.horario_id
+            WHERE other.semestre_id = v_allocation.semestre_id
+              AND other.id <> v_allocation.id
+              AND other_horario.dia_semana = NEW.dia_semana
+              AND other_horario.hora_inicio < NEW.hora_fim
+              AND other_horario.hora_fim > NEW.hora_inicio
+              AND (
+                    (v_allocation.sala_id IS NOT NULL
+                     AND other.sala_id = v_allocation.sala_id)
+                 OR other.professor_id = v_allocation.professor_id
+                 OR (v_allocation.turma_id IS NOT NULL
+                     AND other.turma_id = v_allocation.turma_id)
+              )
+        ) THEN
+            RAISE EXCEPTION USING
+                ERRCODE = '23P01',
+                CONSTRAINT = 'ex_alocacao_conflito_sobreposicao',
+                MESSAGE = 'Horario update would cause overlapping allocations';
+        END IF;
+    END LOOP;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER ensalamento_allocation_lock_conflicts
+BEFORE INSERT OR UPDATE ON alocacao
+FOR EACH ROW
+EXECUTE FUNCTION ensalamento_lock_allocation_conflicts();
+
+CREATE CONSTRAINT TRIGGER ensalamento_allocation_no_overlap
+AFTER INSERT OR UPDATE ON alocacao
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION ensalamento_check_allocation_overlap();
+
+CREATE TRIGGER ensalamento_schedule_no_overlap
+BEFORE UPDATE OF dia_semana, hora_inicio, hora_fim ON horario
+FOR EACH ROW
+EXECUTE FUNCTION ensalamento_check_schedule_overlap();
 
 -- Índices nas chaves estrangeiras mais consultadas
 CREATE INDEX ix_alocacao_horario ON alocacao (horario_id);

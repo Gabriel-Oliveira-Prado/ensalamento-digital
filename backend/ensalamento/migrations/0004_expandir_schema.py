@@ -3,6 +3,7 @@
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+from ensalamento.migration_operations import SchemaAwareOperation
 
 
 def fk(to, **kwargs):
@@ -161,3 +162,5 @@ class Migration(migrations.Migration):
             field=fk("ensalamento.sala"),
         ),
     ]
+
+    operations = [SchemaAwareOperation(operation) for operation in operations]

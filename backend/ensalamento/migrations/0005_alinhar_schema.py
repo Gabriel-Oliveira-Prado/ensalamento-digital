@@ -4,10 +4,14 @@ import django.db.models.deletion
 import django.utils.timezone
 from django.conf import settings
 from django.db import migrations, models
+from ensalamento.migration_operations import SchemaAwareOperation, _canonical_schema
 
 
 def converter_dados(apps, schema_editor):
     """Não inventa curso, período acadêmico, turno, andar ou autoria."""
+    if _canonical_schema(schema_editor.connection):
+        return
+
     alias = schema_editor.connection.alias
 
     def registros(nome):
@@ -57,7 +61,12 @@ def converter_dados(apps, schema_editor):
     for usuario in Usuario.objects.using(alias).all():
         if not usuario.nome:
             nome = " ".join(
-                part for part in (usuario.first_name, usuario.last_name) if part
+                part
+                for part in (
+                    getattr(usuario, "first_name", ""),
+                    getattr(usuario, "last_name", ""),
+                )
+                if part
             )
             Usuario.objects.using(alias).filter(pk=usuario.pk).update(
                 nome=nome or usuario.email
@@ -100,11 +109,25 @@ def converter_dados(apps, schema_editor):
 
 
 def copiar_coordenador(apps, schema_editor):
+    connection = schema_editor.connection
+    if "alocacao" not in connection.introspection.table_names():
+        return
+    with connection.cursor() as cursor:
+        columns = {
+            column.name
+            for column in connection.introspection.get_table_description(
+                cursor,
+                "alocacao",
+            )
+        }
+    if "coordenador_usuario_id" not in columns:
+        return
+
     Alocacao = apps.get_model("ensalamento", "Alocacao")
-    Alocacao.objects.using(schema_editor.connection.alias).update(
+    Alocacao.objects.using(connection.alias).update(
         coordenador_id=models.F("coordenador_usuario_id")
     )
-    if schema_editor.connection.vendor == "postgresql":
+    if connection.vendor == "postgresql":
         schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
 
@@ -511,4 +534,11 @@ class Migration(migrations.Migration):
             model_name="horario",
             name="dia",
         ),
+    ]
+
+    operations = [
+        SchemaAwareOperation(operation)
+        if not isinstance(operation, migrations.RunPython)
+        else operation
+        for operation in operations
     ]
