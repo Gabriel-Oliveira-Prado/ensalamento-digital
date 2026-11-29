@@ -51,6 +51,7 @@ def main():
     def modelo(nome):
         return apps.get_model("ensalamento", nome)
 
+
     def inserir_legacy(tabela, **valores):
         quote = connection.ops.quote_name
         colunas = list(valores)
@@ -60,10 +61,11 @@ def main():
             cursor.execute(
                 f"INSERT INTO {quote(tabela)} "
                 f"({', '.join(quote(coluna) for coluna in colunas)}) "
-                f"VALUES ({', '.join(['%s'] * len(colunas))})",
+                f"VALUES ({', '.join(['%s'] * len(colunas))}) "
+                f"RETURNING {quote('id')}",
                 parametros,
             )
-            return cursor.lastrowid
+            return cursor.fetchone()[0]
 
     def garantir_coluna_legada(tabela, coluna, definicao):
         quote = connection.ops.quote_name
