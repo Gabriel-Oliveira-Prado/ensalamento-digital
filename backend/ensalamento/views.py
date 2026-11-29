@@ -976,9 +976,21 @@ class NotificacaoListView(generics.ListAPIView):
         ),
     },
 )
-class NotificacaoLidaView(APIView):
+
+class NotificacaoLidaView(generics.GenericAPIView):
+    serializer_class = NotificacaoLidaResponseSerializer
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["Notificações"],
+        summary="Marca uma notificação como lida",
+        responses={
+            200: NotificacaoLidaResponseSerializer,
+            404: OpenApiResponse(
+                description="Notificação não encontrada.",
+            ),
+        },
+    )
     def patch(self, request, pk):
         notificacao = get_object_or_404(
             Notificacao,
