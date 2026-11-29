@@ -1,4 +1,3 @@
-
 from datetime import date, timedelta
 
 from contas.models import Usuario
@@ -15,17 +14,21 @@ from drf_spectacular.utils import (
 )
 
 from rest_framework import generics, status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+
 
 from .models import (
     Alocacao,
     Coordenador,
     Disciplina,
+    Dispositivo,
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Possui,
     Professor,
     Recurso,
@@ -58,7 +61,11 @@ from .serializers import (
     PainelSerializer,
     MinhasAulasSerializer,
     ErroConflitoSerializer,
+    DispositivoSerializer,
+    NotificacaoSerializer,
 )
+
+from .services.firebase import enviar_notificacao_push
 
 # ============================================================
 # RECURSOS
@@ -397,6 +404,27 @@ class AlocacaoTrocaView(APIView):
                 data_alteracao=timezone.now(),
             )
 
+            notificacao = Notificacao.objects.create(
+                destinatario=alocacao.professor.usuario,
+                titulo="Alteração no ensalamento",
+                mensagem=(
+                    "Sua aula teve alteração de sala ou horário. "
+                    "Consulte o painel para verificar os dados atualizados."
+                ),
+            )
+
+        for dispositivo in alocacao.professor.usuario.dispositivos.filter(ativo=True):
+            try:
+                enviar_notificacao_push(
+                    dispositivo.token,
+                    notificacao.titulo,
+                    notificacao.mensagem,
+                    dados={"alocacao_id": str(alocacao.pk)},
+                )
+            except Exception:
+                import logging
+                logging.exception("Falha ao enviar notificação push.")
+
         return Response(
             {
                 "alocacao": AlocacaoSerializer(alocacao).data,
@@ -547,7 +575,110 @@ class ProfessorDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ProfessorSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
+# ============================================================
+# CONSULTA DE SALAS LIVRES
+# ============================================================
 
+class SalasLivresView(APIView):
+    permission_classes = [PodeConsultarGerenciarSalas]
+
+    def get(self, request):
+        data_param = request.query_params.get("data")
+        hora_inicio = request.query_params.get("hora_inicio")
+        hora_fim = request.query_params.get("hora_fim")
+
+        if not data_param or not hora_inicio or not hora_fim:
+            return Response(
+                {"detail": "Informe data, hora_inicio e hora_fim."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            dia = date.fromisoformat(data_param)
+            inicio = timezone.datetime.strptime(
+                hora_inicio, "%H:%M"
+            ).time()
+            fim = timezone.datetime.strptime(
+                hora_fim, "%H:%M"
+            ).time()
+        except ValueError:
+            return Response(
+                {
+                    "detail": (
+                        "Formato inválido. Use data AAAA-MM-DD "
+                        "e horários HH:MM."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if inicio >= fim:
+            return Response(
+                {
+                    "detail": (
+                        "O horário final deve ser posterior ao inicial."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        salas_ocupadas = Alocacao.objects.filter(
+            horario__dia=dia,
+            horario__hora_inicio__lt=fim,
+            horario__hora_fim__gt=inicio,
+        ).values_list("sala_id", flat=True)
+
+        salas_livres = Sala.objects.exclude(
+            id__in=salas_ocupadas
+        ).order_by("nome")
+
+        capacidade_minima = request.query_params.get(
+            "capacidade_minima"
+        )
+        tipo = request.query_params.get("tipo")
+
+        if capacidade_minima is not None:
+            try:
+                capacidade_minima = int(capacidade_minima)
+
+                if capacidade_minima <= 0:
+                    raise ValueError
+
+            except ValueError:
+                return Response(
+                    {
+                        "detail": (
+                            "A capacidade mínima deve ser "
+                            "um número inteiro maior que zero."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            salas_livres = salas_livres.filter(
+                capacidade__gte=capacidade_minima
+            )
+
+        if tipo is not None:
+            tipo = tipo.strip()
+
+            if not tipo:
+                return Response(
+                    {"detail": "O tipo da sala não pode ficar vazio."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            salas_livres = salas_livres.filter(
+                tipo__iexact=tipo
+            )
+
+        return Response({
+            "data": dia.isoformat(),
+            "hora_inicio": inicio.strftime("%H:%M"),
+            "hora_fim": fim.strftime("%H:%M"),
+            "total_salas_livres": salas_livres.count(),
+            "salas": SalaSerializer(salas_livres, many=True).data,
+        })
 
 # ============================================================
 # CONSULTAS DO PROFESSOR
@@ -632,3 +763,60 @@ class CoordenadorDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CoordenadorSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
     
+# ============================================================
+# NOTIFICACOES E DISPOSITIVOS
+# ============================================================
+
+class DispositivoView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        token = request.data.get("token")
+
+        if not token:
+            return Response(
+                {"erro": "Token do dispositivo é obrigatório."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        dispositivo, criado = Dispositivo.objects.update_or_create(
+            token=token,
+            defaults={
+                "usuario": request.user,
+                "ativo": True,
+            },
+        )
+
+        return Response(
+            DispositivoSerializer(dispositivo).data,
+            status=status.HTTP_201_CREATED if criado else status.HTTP_200_OK,
+        )
+
+
+class NotificacaoListView(generics.ListAPIView):
+    serializer_class = NotificacaoSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Notificacao.objects.filter(
+            destinatario=self.request.user
+        )
+
+
+class NotificacaoLidaView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        notificacao = get_object_or_404(
+            Notificacao,
+            pk=pk,
+            destinatario=request.user,
+        )
+
+        notificacao.lida = True
+        notificacao.save(update_fields=["lida"])
+
+        return Response(
+            {"mensagem": "Notificação marcada como lida."},
+            status=status.HTTP_200_OK,
+        )

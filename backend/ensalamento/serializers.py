@@ -8,9 +8,11 @@ from .models import (
     Alocacao,
     Coordenador,
     Disciplina,
+    Dispositivo,
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Possui,
     Professor,
     Recurso,
@@ -567,3 +569,37 @@ class PainelSerializer(serializers.Serializer):
     aulas = PainelAulaSerializer(many=True)
 
     
+# ============================================================
+# NOTIFICACOES E DISPOSITIVOS
+# ============================================================
+
+class DispositivoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Dispositivo
+        fields = [
+            "id",
+            "token",
+            "criado_em",
+            "ativo",
+        ]
+        read_only_fields = [
+            "id",
+            "criado_em",
+        ]
+
+
+class NotificacaoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notificacao
+        fields = [
+            "id",
+            "titulo",
+            "mensagem",
+            "lida",
+            "criada_em",
+        ]
+        read_only_fields = [
+            "id",
+            "lida",
+            "criada_em",
+        ]
