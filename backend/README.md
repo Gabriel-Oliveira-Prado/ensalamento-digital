@@ -13,9 +13,9 @@ API REST em Django responsável pelos cadastros, autenticação e regras de ensa
 No PowerShell, entre na pasta `backend` e crie o ambiente virtual:
 
 ```powershell
-cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+cd backend
 python -m pip install -r requirements.txt
 ```
 
