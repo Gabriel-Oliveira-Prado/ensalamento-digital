@@ -22,7 +22,7 @@ export function ClassroomsForm() {
                         <Button
                             onClick={() => setIsRoomForm((prev) => !prev)}
                             variant="default"
-                            className="bg-green-nassau ml-auto w-fit px-6 py-6"
+                            className="bg-green-nassau hover:bg-green-nassau ml-auto w-fit px-6 py-6 font-bold"
                         >
                             Nova Sala
                         </Button>
@@ -33,8 +33,8 @@ export function ClassroomsForm() {
                         <EmptyMedia variant="icon">
                             <School2Icon />
                         </EmptyMedia>
-                        <EmptyTitle>Sem salas registradas</EmptyTitle>
-                        <EmptyDescription className="max-w-xs text-pretty">
+                        <EmptyTitle className="font-bold">Sem salas registradas</EmptyTitle>
+                        <EmptyDescription className="text-apoio max-w-xs text-pretty">
                             Não foi possível encontrar registros de sala. Crie uma ou reinicie a página.
                         </EmptyDescription>
                     </Empty>
