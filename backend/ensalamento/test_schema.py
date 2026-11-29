@@ -218,6 +218,49 @@ class SchemaApiTests(DadosSchema, TestCase):
     connection.vendor == "postgresql", "Exclusões e concorrência exigem PostgreSQL"
 )
 class PostgreSQLIntegrityTests(DadosSchema, TransactionTestCase):
+    def _fixture_teardown(self):
+        # Avoid flush: the retained coordenador table still has an FK to usuario.
+        semestre_ids = [
+            semestre.pk
+            for semestre in (
+                getattr(self, "semestre", None),
+                getattr(self, "semestre2", None),
+            )
+            if semestre is not None
+        ]
+        if not semestre_ids:
+            return
+
+        Historico.objects.filter(alocacao__semestre_id__in=semestre_ids).delete()
+        Alocacao.objects.filter(semestre_id__in=semestre_ids).delete()
+
+        for model, objects in [
+            (Professor, (getattr(self, "prof", None), getattr(self, "outro", None))),
+            (Turma, (getattr(self, "turma", None), getattr(self, "turma2", None))),
+            (Sala, (getattr(self, "sala", None), getattr(self, "sala2", None))),
+            (
+                Horario,
+                (
+                    getattr(self, "horario", None),
+                    getattr(self, "parcial", None),
+                    getattr(self, "livre", None),
+                ),
+            ),
+            (Disciplina, (getattr(self, "disciplina", None),)),
+            (
+                Semestre,
+                (getattr(self, "semestre", None), getattr(self, "semestre2", None)),
+            ),
+            (Curso, (getattr(self, "curso", None),)),
+            (
+                Usuario,
+                (getattr(self, "admin", None), getattr(self, "user", None)),
+            ),
+        ]:
+            for obj in objects:
+                if obj is not None:
+                    model.objects.filter(pk=obj.pk).delete()
+
     def test_banco_bloqueia_sobreposicao_de_sala_professor_e_turma(self):
         Alocacao.objects.create(**self.dados)
         for recurso, mudancas in [
@@ -272,14 +315,14 @@ class PostgreSQLIntegrityTests(DadosSchema, TransactionTestCase):
 
     def test_edicao_direta_do_horario_nao_fura_protecao(self):
         Alocacao.objects.create(**self.dados)
-        livre = Horario.objects.create(
+        self.livre = Horario.objects.create(
             dia_semana=1, hora_inicio="10:00", hora_fim="12:00", turno="Manhã"
         )
-        Alocacao.objects.create(**{**self.dados, "horario": livre})
+        Alocacao.objects.create(**{**self.dados, "horario": self.livre})
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Horario.objects.filter(pk=livre.pk).update(hora_inicio="09:30")
-        livre.refresh_from_db()
-        self.assertEqual(str(livre.hora_inicio), "10:00:00")
+            Horario.objects.filter(pk=self.livre.pk).update(hora_inicio="09:30")
+        self.livre.refresh_from_db()
+        self.assertEqual(str(self.livre.hora_inicio), "10:00:00")
 
     def test_nulos_nao_bloqueiam_outros_professores(self):
         Alocacao.objects.create(**{**self.dados, "sala": None, "turma": None})
