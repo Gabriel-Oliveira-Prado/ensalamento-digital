@@ -508,6 +508,12 @@ class AlocacaoTrocaView(APIView):
                 ator=request.user,
             )
 
+            notificacoes.notificar_alocacao_trocada(
+                alocacao,
+                motivo=dados["motivo"],
+                ator=request.user,
+            )
+
         return Response(
             {
                 "alocacao": AlocacaoSerializer(alocacao).data,
