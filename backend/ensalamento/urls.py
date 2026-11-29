@@ -12,11 +12,16 @@ from .views import (
     CoordenadorListCreateView,
     DisciplinaDetailView,
     DisciplinaListCreateView,
+    DispositivoView,
     HistoricoListView,
     HorarioDetailView,
     HorarioListCreateView,
+    MinhasAulasDiaView,
+    MinhasAulasSemanaView,
     NecessitaDeDetailView,
     NecessitaDeListCreateView,
+    NotificacaoListView,
+    NotificacaoLidaView,
     PainelView,
     PossuiDetailView,
     PossuiListCreateView,
@@ -26,12 +31,11 @@ from .views import (
     RecursoListCreateView,
     SalaDetailView,
     SalaListCreateView,
+    SalasLivresView,
     SemestreDetailView,
     SemestreListCreateView,
     TurmaDetailView,
     TurmaListCreateView,
-    MinhasAulasDiaView,
-    MinhasAulasSemanaView,
 )
 
 
@@ -66,6 +70,13 @@ urlpatterns = [
         SalaDetailView.as_view(),
         name="sala-detail",
     ),
+
+    path(
+        "salas-livres/",
+        SalasLivresView.as_view(),
+        name="salas-livres",
+    ),
+
     # Disciplinas
     path(
         "disciplinas/",
@@ -193,4 +204,22 @@ urlpatterns = [
         PainelView.as_view(),
         name="painel",
     ),
+        # Dispositivos e notificações
+    path(
+        "dispositivos/",
+        DispositivoView.as_view(),
+        name="dispositivo",
+    ),
+    path(
+        "notificacoes/",
+        NotificacaoListView.as_view(),
+        name="notificacao-list",
+    ),
+
+    path(
+        "notificacoes/<int:pk>/lida/",
+        NotificacaoLidaView.as_view(),
+        name="notificacao-lida",
+    ),
+
 ]

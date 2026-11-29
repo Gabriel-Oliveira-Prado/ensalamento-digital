@@ -7,9 +7,11 @@ from .models import (
     Alocacao,
     Coordenador,
     Disciplina,
+    Dispositivo,
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Possui,
     Professor,
     Recurso,
@@ -622,3 +624,53 @@ class PainelSerializer(serializers.Serializer):
     data = serializers.DateField()
     atualizado_em = serializers.DateTimeField()
     aulas = PainelAulaSerializer(many=True)
+
+    
+# ============================================================
+# NOTIFICACOES E DISPOSITIVOS
+# ============================================================
+
+class DispositivoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Dispositivo
+        fields = [
+            "id",
+            "token",
+            "criado_em",
+            "ativo",
+        ]
+        read_only_fields = [
+            "id",
+            "criado_em",
+        ]
+
+
+class NotificacaoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notificacao
+        fields = [
+            "id",
+            "titulo",
+            "mensagem",
+            "lida",
+            "criada_em",
+        ]
+        read_only_fields = [
+            "id",
+            "lida",
+            "criada_em",
+        ]
+class DispositivoRegistroSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=255)
+
+
+class SalasLivresResponseSerializer(serializers.Serializer):
+    data = serializers.DateField()
+    hora_inicio = serializers.CharField()
+    hora_fim = serializers.CharField()
+    total_salas_livres = serializers.IntegerField()
+    salas = SalaSerializer(many=True)
+
+
+class NotificacaoLidaResponseSerializer(serializers.Serializer):
+    mensagem = serializers.CharField()
