@@ -22,6 +22,8 @@ Contrato preparado na branch codex/alinhar-migrations-schema em 29/11/2026. Este
 
 ## Campos e rotas dos cadastros
 
+O Swagger está disponível em /api/docs/, o schema em /api/schema/ e o ReDoc em /api/redoc/. Após publicar esta branch e aplicar as migrations, o responsável pelo ambiente pode executar `python manage.py criar_usuarios_teste` para criar as contas de professor/coordenação. Credenciais de desenvolvimento e opções de vínculo com aulas estão no [README do backend](../backend/README.md#usuários-de-teste-para-integração). No Swagger, o botão Authorize recebe somente o access token.
+
 Prefixo de domínio: /api/ensalamento/. Cadastros têm listagem/criação na rota da coleção e consulta/PUT/PATCH/DELETE na rota {id}/. Relações possuem listagem/criação e consulta/exclusão por ID.
 
 | Cadastro | Rota | Campos do contrato |

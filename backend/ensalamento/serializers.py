@@ -514,6 +514,7 @@ class HistoricoSerializer(serializers.ModelSerializer):
     sala = serializers.CharField(
         source="alocacao.sala.nome",
         read_only=True,
+        allow_null=True,
     )
     disciplina = serializers.CharField(
         source="alocacao.disciplina.nome",
@@ -535,6 +536,15 @@ class HistoricoSerializer(serializers.ModelSerializer):
             "disciplina",
         ]
         read_only_fields = fields
+
+
+class TrocaRespostaSerializer(serializers.Serializer):
+    alocacao = AlocacaoSerializer(read_only=True)
+    historico = HistoricoSerializer(read_only=True)
+
+
+class ErroDataPainelSerializer(serializers.Serializer):
+    detail = serializers.CharField()
 
 
 class MinhasAulasSerializer(serializers.ModelSerializer):

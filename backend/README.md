@@ -77,15 +77,46 @@ O projeto disponibiliza três recursos:
 - `/api/docs/` — documentação interativa utilizando Swagger UI.
 - `/api/redoc/` — documentação utilizando ReDoc.
 
+No Swagger, faça login em `/api/auth/token/`, copie `access`, clique em **Authorize** e cole somente o token (sem escrever Bearer). A renovação usa `/api/auth/token/refresh/` com `{"refresh":"..."}`. O painel é público; as rotas de cadastro exigem JWT e autorização por perfil.
+
+Os schemas de login/renovação, respostas de atualização e troca, campos opcionais e filtros de painel/histórico são gerados a partir do contrato atual. A CI valida o schema e detecta alterações não regeneradas no `schema.yml`.
+
 ### Gerar e validar o schema
 
 Para gerar a documentação em formato YAML e validar sua estrutura,
 execute na pasta `backend`:
 
 ```powershell
-python manage.py spectacular --validate --file schema.yml
+python manage.py spectacular --validate --fail-on-warn --file schema.yml
 ```
 
+## Usuários de teste para integração
+
+Após aplicar as migrations no banco de desenvolvimento/homologação configurado, execute:
+
+```powershell
+python manage.py criar_usuarios_teste
+```
+
+| Perfil | E-mail padrão | Senha inicial de desenvolvimento |
+| --- | --- | --- |
+| Professor | professor.demo@example.test | IntegracaoProf@2026! |
+| Coordenação | coordenacao.demo@example.test | IntegracaoCoord@2026! |
+
+São contas fictícias de integração, sem acesso de staff ou superusuário. O comando cria o usuário e seu model Professor/Coordenador. Pode ser repetido: preserva vínculos e senhas existentes. Para redefinir explicitamente as senhas de teste, use `python manage.py criar_usuarios_teste --redefinir-senhas`.
+
+Para um professor que já tem aulas, informe seu ID: `python manage.py criar_usuarios_teste --professor-id 12`. O comando recusa substituir o usuário de outro professor. O ID de usuário mostrado na saída é o que o frontend envia em `alocacao.coordenador`; ele pode ser diferente do ID do perfil Coordenador.
+
+Em um banco de domínio vazio, `python manage.py carregar_demo` cria os dados e as duas contas automaticamente. O professor de teste fica com três das seis aulas, permitindo verificar que ele não consulta as aulas do outro professor. A demonstração corresponde ao semestre 2026.2, com aulas às segundas, quartas e sextas; a consulta semanal pode ficar vazia fora desse semestre. Para o painel, um exemplo é `/api/ensalamento/painel/?data=2026-11-30`.
+
+Para um ambiente compartilhado, os responsáveis podem definir e-mails e senhas próprios nas variáveis `TEST_PROFESSOR_EMAIL`, `TEST_PROFESSOR_PASSWORD`, `TEST_COORDENADOR_EMAIL` e `TEST_COORDENADOR_PASSWORD` antes de executar o comando. Senhas não são exibidas na saída. As contas não são criadas ao iniciar o servidor nem por migrations. A execução local não cria usuários automaticamente no banco da Azure: o responsável pelo ambiente precisa executar o comando lá.
+
+Exemplo de login local, depois de iniciar a API:
+
+```powershell
+$body = @{ email = "professor.demo@example.test"; password = "IntegracaoProf@2026!" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/auth/token/" -ContentType "application/json" -Body $body
+```
 
 ## Testes
 

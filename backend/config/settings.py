@@ -1,4 +1,3 @@
-
 """
 Django settings for config project.
 
@@ -20,8 +19,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Security
 SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-local-development-only"
+    "DJANGO_SECRET_KEY", "django-insecure-local-development-only"
 )
 
 DEBUG = True
@@ -31,34 +29,33 @@ ALLOWED_HOSTS = []
 
 # Application definition
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
-
-    'corsheaders',
-    'rest_framework',
-    'ensalamento',
-    'contas',
-    'drf_spectacular',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "corsheaders",
+    "rest_framework",
+    "ensalamento",
+    "contas",
+    "drf_spectacular",
 ]
 
 # Custom user model
-AUTH_USER_MODEL = 'contas.Usuario'
+AUTH_USER_MODEL = "contas.Usuario"
 
 
 # Middleware
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 # CORS
@@ -67,26 +64,26 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^https?://127\.0\.0\.1:\d+$",
 ]
 
-ROOT_URLCONF = 'config.urls'
+ROOT_URLCONF = "config.urls"
 
 
 # Templates
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'config.wsgi.application'
+WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
@@ -107,7 +104,7 @@ elif DATABASE_ENGINE in {"postgres", "postgresql"}:
 
     if postgres_sslmode:
         database_options["sslmode"] = postgres_sslmode
- 
+
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -121,30 +118,28 @@ elif DATABASE_ENGINE in {"postgres", "postgresql"}:
         }
     }
 else:
-    raise ValueError(
-        "DATABASE_ENGINE deve ser 'postgresql' ou 'sqlite'."
-    )
+    raise ValueError("DATABASE_ENGINE deve ser 'postgresql' ou 'sqlite'.")
 
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
 
 # Internationalization
-LANGUAGE_CODE = 'pt-br'
+LANGUAGE_CODE = "pt-br"
 
 TIME_ZONE = "America/Recife"
 
@@ -154,13 +149,13 @@ USE_TZ = True
 
 
 # Static files
-STATIC_URL = 'static/'
+STATIC_URL = "static/"
 
 
 # Email
 MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+    "default": {
+        "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
 }
 
@@ -175,7 +170,6 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-
     # Tratamento centralizado de erros da API.
     "EXCEPTION_HANDLER": "config.exceptions.custom_exception_handler",
 }
@@ -186,9 +180,12 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "API Ensalamento Digital",
     "DESCRIPTION": (
         "API responsável pelo cadastro e ensalamento de turmas, "
-        "salas, recursos e horários."
+        "salas, recursos e horários. Faça login em /api/auth/token/ e cole somente "
+        "o access no botão Authorize. Coordenação e administração alteram o ensalamento; "
+        "professores consultam suas próprias alocações. O painel é público. "
+        "As contas de desenvolvimento são criadas pelo comando criar_usuarios_teste."
     ),
-    "VERSION": "0.1.0",
+    "VERSION": "0.2.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_SETTINGS": {
         "persistAuthorization": True,

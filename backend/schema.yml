@@ -1,67 +1,91 @@
 openapi: 3.0.3
 info:
   title: API Ensalamento Digital
-  version: 0.1.0
+  version: 0.2.0
   description: API responsável pelo cadastro e ensalamento de turmas, salas, recursos
-    e horários.
+    e horários. Faça login em /api/auth/token/ e cole somente o access no botão Authorize.
+    Coordenação e administração alteram o ensalamento; professores consultam suas
+    próprias alocações. O painel é público. As contas de desenvolvimento são criadas
+    pelo comando criar_usuarios_teste.
 paths:
   /api/auth/token/:
     post:
       operationId: auth_token_create
-      description: |-
-        Takes a set of user credentials and returns an access and refresh JSON web
-        token pair to prove the authentication of those credentials.
+      description: Retorna access e refresh. No botão Authorize do Swagger, cole somente
+        o access. As contas de demonstração são criadas pelo comando criar_usuarios_teste;
+        não são criadas automaticamente ao iniciar a API.
+      summary: Login por e-mail e senha
       tags:
-      - auth
+      - Autenticação
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginTokenObtainPair'
+              $ref: '#/components/schemas/LoginCredenciais'
+            examples:
+              ProfessorDeDemonstração:
+                value:
+                  email: professor.demo@example.test
+                  password: IntegracaoProf@2026!
+                summary: Professor de demonstração
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/LoginTokenObtainPair'
+              $ref: '#/components/schemas/LoginCredenciais'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/LoginTokenObtainPair'
+              $ref: '#/components/schemas/LoginCredenciais'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginTokenObtainPair'
+                $ref: '#/components/schemas/TokenPar'
           description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Credenciais inválidas ou conta inativa.
   /api/auth/token/refresh/:
     post:
       operationId: auth_token_refresh_create
-      description: |-
-        Takes a refresh type JSON web token and returns an access type JSON web
-        token if the refresh token is valid.
+      description: Envie o refresh recebido no login. A resposta contém um novo access;
+        não envie e-mail ou senha nesta rota.
+      summary: Renova o access token
       tags:
-      - auth
+      - Autenticação
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RenovarToken'
+              $ref: '#/components/schemas/RenovarCredenciais'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/RenovarToken'
+              $ref: '#/components/schemas/RenovarCredenciais'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/RenovarToken'
+              $ref: '#/components/schemas/RenovarCredenciais'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RenovarToken'
+                $ref: '#/components/schemas/TokenAcesso'
           description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Refresh inválido ou expirado.
   /api/ensalamento/alocacoes/:
     get:
       operationId: ensalamento_alocacoes_list
+      description: Coordenação e administração consultam as alocações. Professores
+        consultam somente as próprias aulas.
       summary: Lista alocações
       tags:
       - Alocações
@@ -79,7 +103,8 @@ paths:
     post:
       operationId: ensalamento_alocacoes_create
       description: Cria uma alocação validando conflitos de sala, professor, turma
-        e recursos necessários.
+        e recursos necessários no mesmo semestre. Horários são semanais; sala e turma
+        podem ser nulas.
       summary: Cria uma alocação
       tags:
       - Alocações
@@ -105,6 +130,10 @@ paths:
                 $ref: '#/components/schemas/Alocacao'
           description: ''
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
           description: Dados inválidos ou recursos insuficientes.
         '409':
           content:
@@ -173,6 +202,18 @@ paths:
       security:
       - jwtAuth: []
       responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alocacao'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: ''
         '409':
           content:
             application/json:
@@ -203,6 +244,18 @@ paths:
       security:
       - jwtAuth: []
       responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alocacao'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: ''
         '409':
           content:
             application/json:
@@ -254,10 +307,22 @@ paths:
       - jwtAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrocaResposta'
           description: Alocação atualizada e histórico registrado.
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
           description: Dados inválidos ou motivo da troca não informado.
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
           description: Alocação não encontrada.
         '409':
           content:
@@ -680,6 +745,12 @@ paths:
     get:
       operationId: ensalamento_historico_list
       description: Lista o histórico. Aceita o filtro ?alocacao=<id>.
+      parameters:
+      - in: query
+        name: alocacao
+        schema:
+          type: integer
+        description: Filtra pelo ID da alocação.
       tags:
       - Histórico
       security:
@@ -910,6 +981,13 @@ paths:
     get:
       operationId: ensalamento_painel_retrieve
       description: Aulas do dia para o painel da TV. Público. Aceita ?data=AAAA-MM-DD.
+      parameters:
+      - in: query
+        name: data
+        schema:
+          type: string
+          format: date
+        description: Dia de consulta. Se omitido, usa a data atual.
       tags:
       - Painel
       security:
@@ -922,6 +1000,10 @@ paths:
                 $ref: '#/components/schemas/Painel'
           description: ''
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroDataPainel'
           description: Data inválida. Use o formato AAAA-MM-DD.
   /api/ensalamento/possui/:
     get:
@@ -2037,6 +2119,17 @@ components:
       - curso
       - id
       - nome
+    ErroApi:
+      type: object
+      properties:
+        erro:
+          type: string
+        detalhe:
+          type: string
+        campos: {}
+      required:
+      - detalhe
+      - erro
     ErroConflito:
       type: object
       properties:
@@ -2047,6 +2140,13 @@ components:
       required:
       - detalhe
       - erro
+    ErroDataPainel:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
     Historico:
       type: object
       properties:
@@ -2082,6 +2182,7 @@ components:
         sala:
           type: string
           readOnly: true
+          nullable: true
         disciplina:
           type: string
           readOnly: true
@@ -2120,13 +2221,12 @@ components:
       - hora_inicio
       - id
       - turno
-    LoginTokenObtainPair:
+    LoginCredenciais:
       type: object
-      description: Personaliza as mensagens de erro do login JWT.
       properties:
         email:
           type: string
-          writeOnly: true
+          format: email
         password:
           type: string
           writeOnly: true
@@ -2515,17 +2615,13 @@ components:
       required:
       - id
       - nome
-    RenovarToken:
+    RenovarCredenciais:
       type: object
-      description: Personaliza as mensagens de erro da renovação do token JWT.
       properties:
         refresh:
           type: string
-        access:
-          type: string
-          readOnly: true
+          writeOnly: true
       required:
-      - access
       - refresh
     Sala:
       type: object
@@ -2618,6 +2714,23 @@ components:
         * `encerrada` - encerrada
         * `em_andamento` - em_andamento
         * `proxima` - proxima
+    TokenAcesso:
+      type: object
+      properties:
+        access:
+          type: string
+      required:
+      - access
+    TokenPar:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
     TrocaAlocacao:
       type: object
       properties:
@@ -2631,6 +2744,20 @@ components:
           maxLength: 255
       required:
       - motivo
+    TrocaResposta:
+      type: object
+      properties:
+        alocacao:
+          allOf:
+          - $ref: '#/components/schemas/Alocacao'
+          readOnly: true
+        historico:
+          allOf:
+          - $ref: '#/components/schemas/Historico'
+          readOnly: true
+      required:
+      - alocacao
+      - historico
     Turma:
       type: object
       properties:

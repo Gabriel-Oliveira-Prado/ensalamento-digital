@@ -41,7 +41,7 @@ python manage.py createsuperuser
 python manage.py carregar_demo
 ```
 
-carregar_demo cria seis aulas, duas salas e dois professores fictícios, com recursos e cursos relacionados. Exige cadastros de domínio vazios e não apaga registros. Os professores não recebem contas automaticamente; vincule usuários de tipo PROFESSOR para testar suas consultas.
+carregar_demo cria seis aulas, duas salas e dois professores fictícios, com recursos e cursos relacionados. Exige cadastros de domínio vazios e não apaga registros. Também cria as contas de professor e coordenação descritas no README, vinculando o primeiro professor às suas três aulas. Para criar contas em uma base de desenvolvimento já preenchida, use criar_usuarios_teste e, se necessário, --professor-id.
 
 ## Banco com dados na migration 0003
 

@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand, CommandError
+from django.core.management import call_command
 from django.db import transaction
 from ensalamento.models import (
     Alocacao,
@@ -79,8 +80,15 @@ class Command(BaseCommand):
                         horario=horario,
                         semestre=semestre,
                     )
+                if grupo == 1:
+                    professor_demo_id = professor.pk
+            call_command(
+                "criar_usuarios_teste",
+                professor_id=professor_demo_id,
+                stdout=self.stdout,
+            )
         self.stdout.write(
             self.style.SUCCESS(
-                "Demo carregada: 6 aulas, 2 salas e 2 professores fictícios. Vincule usuários para testar o App."
+                "Demo carregada: 6 aulas, 2 salas, 2 professores fictícios e contas de professor/coordenação. Consulte as credenciais no README."
             )
         )

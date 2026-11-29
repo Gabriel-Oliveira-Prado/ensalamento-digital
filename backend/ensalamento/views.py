@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from contas.models import Usuario
+from contas.schema import ErroApiSerializer
 
 from django.db import transaction
 from django.db.models import Q
@@ -10,6 +11,8 @@ from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiResponse,
+    OpenApiParameter,
+    OpenApiTypes,
     extend_schema,
     extend_schema_view,
 )
@@ -62,6 +65,8 @@ from .serializers import (
     ErroConflitoSerializer,
     CursoSerializer,
     SalaCursoSerializer,
+    TrocaRespostaSerializer,
+    ErroDataPainelSerializer,
 )
 
 
@@ -284,18 +289,20 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
     get=extend_schema(
         tags=["Alocações"],
         summary="Lista alocações",
+        description="Coordenação e administração consultam as alocações. Professores consultam somente as próprias aulas.",
     ),
     post=extend_schema(
         tags=["Alocações"],
         summary="Cria uma alocação",
         description=(
             "Cria uma alocação validando conflitos de sala, professor, "
-            "turma e recursos necessários."
+            "turma e recursos necessários no mesmo semestre. Horários são semanais; sala e turma podem ser nulas."
         ),
         responses={
             201: AlocacaoSerializer,
             400: OpenApiResponse(
-                description="Dados inválidos ou recursos insuficientes."
+                response=ErroApiSerializer,
+                description="Dados inválidos ou recursos insuficientes.",
             ),
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
@@ -356,6 +363,8 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
 @extend_schema_view(
     put=extend_schema(
         responses={
+            200: AlocacaoSerializer,
+            400: ErroApiSerializer,
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
                 description="A alteração gera conflito de alocação.",
@@ -364,6 +373,8 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
     ),
     patch=extend_schema(
         responses={
+            200: AlocacaoSerializer,
+            400: ErroApiSerializer,
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
                 description="A alteração gera conflito de alocação.",
@@ -404,11 +415,17 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     ),
     request=TrocaAlocacaoSerializer,
     responses={
-        200: OpenApiResponse(description="Alocação atualizada e histórico registrado."),
-        400: OpenApiResponse(
-            description="Dados inválidos ou motivo da troca não informado."
+        200: OpenApiResponse(
+            response=TrocaRespostaSerializer,
+            description="Alocação atualizada e histórico registrado.",
         ),
-        404: OpenApiResponse(description="Alocação não encontrada."),
+        400: OpenApiResponse(
+            response=ErroApiSerializer,
+            description="Dados inválidos ou motivo da troca não informado.",
+        ),
+        404: OpenApiResponse(
+            response=ErroApiSerializer, description="Alocação não encontrada."
+        ),
         409: OpenApiResponse(
             response=ErroConflitoSerializer,
             description="A nova sala, horário, professor ou turma gera conflito.",
@@ -472,6 +489,14 @@ class AlocacaoTrocaView(APIView):
 @extend_schema(
     tags=["Histórico"],
     description="Lista o histórico. Aceita o filtro ?alocacao=<id>.",
+    parameters=[
+        OpenApiParameter(
+            "alocacao",
+            OpenApiTypes.INT,
+            OpenApiParameter.QUERY,
+            description="Filtra pelo ID da alocação.",
+        )
+    ],
 )
 class HistoricoListView(generics.ListAPIView):
     serializer_class = HistoricoSerializer
@@ -506,9 +531,20 @@ class HistoricoListView(generics.ListAPIView):
 @extend_schema(
     tags=["Painel"],
     description="Aulas do dia para o painel da TV. Público. Aceita ?data=AAAA-MM-DD.",
+    parameters=[
+        OpenApiParameter(
+            "data",
+            OpenApiTypes.DATE,
+            OpenApiParameter.QUERY,
+            description="Dia de consulta. Se omitido, usa a data atual.",
+        )
+    ],
     responses={
         200: PainelSerializer,
-        400: OpenApiResponse(description="Data inválida. Use o formato AAAA-MM-DD."),
+        400: OpenApiResponse(
+            response=ErroDataPainelSerializer,
+            description="Data inválida. Use o formato AAAA-MM-DD.",
+        ),
     },
 )
 class PainelView(APIView):

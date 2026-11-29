@@ -65,3 +65,7 @@ jobs:
         working-directory: backend
       - run: python manage.py test --settings=config.test_settings
         working-directory: backend
+      - run: python manage.py spectacular --validate --fail-on-warn --file schema.yml
+        working-directory: backend
+      - run: git diff --exit-code -- schema.yml
+        working-directory: backend
