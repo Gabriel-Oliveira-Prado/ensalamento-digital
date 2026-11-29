@@ -103,7 +103,7 @@ elif DATABASE_ENGINE in {"postgres", "postgresql"}:
 
     if postgres_sslmode:
         database_options["sslmode"] = postgres_sslmode
-
+ 
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -142,7 +142,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 LANGUAGE_CODE = 'pt-br'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = "America/Recife"
 
 USE_I18N = True
 
