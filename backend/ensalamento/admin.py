@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 
 from .models import (
@@ -16,7 +15,20 @@ from .models import (
     SolicitacaoTroca,
     Historico,
     Notificacao,
+    Curso,
+    SalaCurso,
 )
+
+
+@admin.register(Curso)
+class CursoAdmin(admin.ModelAdmin):
+    list_display = ("id", "nome", "sigla", "area")
+    search_fields = ("nome", "sigla")
+
+
+@admin.register(SalaCurso)
+class SalaCursoAdmin(admin.ModelAdmin):
+    list_display = ("id", "sala", "curso")
 
 
 @admin.register(Recurso)
@@ -27,7 +39,7 @@ class RecursoAdmin(admin.ModelAdmin):
 
 @admin.register(Sala)
 class SalaAdmin(admin.ModelAdmin):
-    list_display = ("id", "nome", "capacidade", "tipo")
+    list_display = ("id", "nome", "capacidade", "tipo", "bloco", "andar", "ativa")
     search_fields = ("nome", "tipo")
     list_filter = ("tipo",)
 
@@ -61,21 +73,21 @@ class SemestreAdmin(admin.ModelAdmin):
 
 @admin.register(Turma)
 class TurmaAdmin(admin.ModelAdmin):
-    list_display = ("id", "qtd_aluno", "semestre")
-    list_filter = ("semestre",)
+    list_display = ("id", "curso", "periodo", "turno", "grupo", "qtd_aluno")
+    list_filter = ("curso", "turno", "periodo")
 
 
 @admin.register(Horario)
 class HorarioAdmin(admin.ModelAdmin):
-    list_display = ("id", "dia", "hora_inicio", "hora_fim")
-    list_filter = ("dia",)
-    ordering = ("dia", "hora_inicio")
+    list_display = ("id", "dia_semana", "hora_inicio", "hora_fim", "turno")
+    list_filter = ("dia_semana", "turno")
+    ordering = ("dia_semana", "hora_inicio")
 
 
 @admin.register(Professor)
 class ProfessorAdmin(admin.ModelAdmin):
-    list_display = ("id", "nome", "matricula", "usuario")
-    search_fields = ("nome", "matricula", "usuario__email")
+    list_display = ("id", "nome", "email", "usuario")
+    search_fields = ("nome", "usuario__matricula", "email")
 
 
 @admin.register(Coordenador)
@@ -96,7 +108,7 @@ class AlocacaoAdmin(admin.ModelAdmin):
         "coordenador",
     )
     list_filter = (
-        "horario__dia",
+        "horario__dia_semana",
         "sala",
         "professor",
         "disciplina",

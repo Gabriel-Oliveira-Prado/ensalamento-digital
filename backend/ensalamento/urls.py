@@ -1,7 +1,10 @@
-
 from django.urls import path
 
 from .views import (
+    CursoListCreateView,
+    CursoDetailView,
+    SalaCursoListCreateView,
+    SalaCursoDetailView,
     AlocacaoDetailView,
     AlocacaoListCreateView,
     AlocacaoTrocaView,
@@ -35,6 +38,14 @@ from .views import (
 
 
 urlpatterns = [
+    path("cursos/", CursoListCreateView.as_view(), name="curso-list-create"),
+    path("cursos/<int:pk>/", CursoDetailView.as_view(), name="curso-detail"),
+    path(
+        "sala-cursos/", SalaCursoListCreateView.as_view(), name="sala-curso-list-create"
+    ),
+    path(
+        "sala-cursos/<int:pk>/", SalaCursoDetailView.as_view(), name="sala-curso-detail"
+    ),
     # Recursos
     path(
         "recursos/",
@@ -46,7 +57,6 @@ urlpatterns = [
         RecursoDetailView.as_view(),
         name="recurso-detail",
     ),
-
     # Salas
     path(
         "salas/",
@@ -58,7 +68,6 @@ urlpatterns = [
         SalaDetailView.as_view(),
         name="sala-detail",
     ),
-
     # Disciplinas
     path(
         "disciplinas/",
@@ -70,7 +79,6 @@ urlpatterns = [
         DisciplinaDetailView.as_view(),
         name="disciplina-detail",
     ),
-
     # Semestres
     path(
         "semestres/",
@@ -82,7 +90,6 @@ urlpatterns = [
         SemestreDetailView.as_view(),
         name="semestre-detail",
     ),
-
     # Turmas
     path(
         "turmas/",
@@ -94,7 +101,6 @@ urlpatterns = [
         TurmaDetailView.as_view(),
         name="turma-detail",
     ),
-
     # Horários
     path(
         "horarios/",
@@ -106,7 +112,6 @@ urlpatterns = [
         HorarioDetailView.as_view(),
         name="horario-detail",
     ),
-
     # Relacionamento sala/recurso
     path(
         "possui/",
@@ -118,7 +123,6 @@ urlpatterns = [
         PossuiDetailView.as_view(),
         name="possui-detail",
     ),
-
     # Relacionamento disciplina/recurso
     path(
         "necessita-de/",
@@ -130,7 +134,6 @@ urlpatterns = [
         NecessitaDeDetailView.as_view(),
         name="necessita-de-detail",
     ),
-
     # Alocações
     path(
         "alocacoes/",
@@ -147,14 +150,13 @@ urlpatterns = [
         AlocacaoTrocaView.as_view(),
         name="alocacao-trocar",
     ),
-
     # Histórico
     path(
         "historico/",
         HistoricoListView.as_view(),
         name="historico-list",
     ),
-        # Professores
+    # Professores
     path(
         "professores/",
         ProfessorListCreateView.as_view(),
@@ -165,7 +167,6 @@ urlpatterns = [
         ProfessorDetailView.as_view(),
         name="professor-detail",
     ),
-
     # Consultas do professor
     path(
         "professores/minhas-aulas/dia/",
@@ -177,7 +178,6 @@ urlpatterns = [
         MinhasAulasSemanaView.as_view(),
         name="professor-aulas-semana",
     ),
-
     # Coordenadores
     path(
         "coordenadores/",

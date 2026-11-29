@@ -1,16 +1,19 @@
-
 from datetime import date, timedelta
 
 from contas.models import Usuario
+from contas.schema import ErroApiSerializer
 
 from django.db import transaction
 from django.db.models import Max
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiResponse,
+    OpenApiParameter,
+    OpenApiTypes,
     extend_schema,
     extend_schema_view,
 )
@@ -34,6 +37,8 @@ from .models import (
     Sala,
     Semestre,
     Turma,
+    Curso,
+    SalaCurso,
 )
 
 from . import notificacoes
@@ -64,11 +69,58 @@ from .serializers import (
     MarcarLidasSerializer,
     NotificacaoSerializer,
     NotificacoesRespostaSerializer,
+    CursoSerializer,
+    SalaCursoSerializer,
+    TrocaRespostaSerializer,
+    ErroDataPainelSerializer,
 )
+
+
+def semestre_na_data(dia):
+    """Datas explícitas prevalecem; sem datas, usa o semestre civil."""
+    return (
+        (Q(semestre__data_inicio__isnull=True) | Q(semestre__data_inicio__lte=dia))
+        & (Q(semestre__data_fim__isnull=True) | Q(semestre__data_fim__gte=dia))
+        & (
+            Q(semestre__data_inicio__isnull=False)
+            | Q(semestre__data_fim__isnull=False)
+            | Q(semestre__ano=dia.year, semestre__periodo=1 if dia.month <= 6 else 2)
+        )
+    )
+
+
+@extend_schema(tags=["Cursos"])
+class CursoListCreateView(generics.ListCreateAPIView):
+    queryset = Curso.objects.order_by("nome")
+    serializer_class = CursoSerializer
+    permission_classes = [PodeConsultarGerenciarCadastros]
+
+
+@extend_schema(tags=["Cursos"])
+class CursoDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Curso.objects.all()
+    serializer_class = CursoSerializer
+    permission_classes = [PodeConsultarGerenciarCadastros]
+
+
+@extend_schema(tags=["Relacionamentos"])
+class SalaCursoListCreateView(generics.ListCreateAPIView):
+    queryset = SalaCurso.objects.select_related("sala", "curso")
+    serializer_class = SalaCursoSerializer
+    permission_classes = [PodeConsultarGerenciarCadastros]
+
+
+@extend_schema(tags=["Relacionamentos"])
+class SalaCursoDetailView(generics.RetrieveDestroyAPIView):
+    queryset = SalaCurso.objects.select_related("sala", "curso")
+    serializer_class = SalaCursoSerializer
+    permission_classes = [PodeConsultarGerenciarCadastros]
+
 
 # ============================================================
 # RECURSOS
 # ============================================================
+
 
 @extend_schema(tags=["Recursos"])
 class RecursoListCreateView(generics.ListCreateAPIView):
@@ -88,6 +140,7 @@ class RecursoDetailView(generics.RetrieveUpdateDestroyAPIView):
 # SALAS
 # ============================================================
 
+
 @extend_schema(tags=["Salas"])
 class SalaListCreateView(generics.ListCreateAPIView):
     queryset = Sala.objects.all().order_by("nome")
@@ -105,6 +158,7 @@ class SalaDetailView(generics.RetrieveUpdateDestroyAPIView):
 # ============================================================
 # DISCIPLINAS
 # ============================================================
+
 
 @extend_schema(tags=["Disciplinas"])
 class DisciplinaListCreateView(generics.ListCreateAPIView):
@@ -124,6 +178,7 @@ class DisciplinaDetailView(generics.RetrieveUpdateDestroyAPIView):
 # SEMESTRES
 # ============================================================
 
+
 @extend_schema(tags=["Semestres"])
 class SemestreListCreateView(generics.ListCreateAPIView):
     queryset = Semestre.objects.all().order_by("ano", "periodo")
@@ -142,14 +197,11 @@ class SemestreDetailView(generics.RetrieveUpdateDestroyAPIView):
 # TURMAS
 # ============================================================
 
+
 @extend_schema(tags=["Turmas"])
 class TurmaListCreateView(generics.ListCreateAPIView):
-    queryset = Turma.objects.select_related(
-        "semestre"
-    ).all().order_by(
-        "semestre__ano",
-        "semestre__periodo",
-        "id",
+    queryset = Turma.objects.select_related("curso").order_by(
+        "curso__nome", "periodo", "grupo"
     )
     serializer_class = TurmaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
@@ -157,7 +209,7 @@ class TurmaListCreateView(generics.ListCreateAPIView):
 
 @extend_schema(tags=["Turmas"])
 class TurmaDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Turma.objects.select_related("semestre").all()
+    queryset = Turma.objects.select_related("curso").all()
     serializer_class = TurmaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
@@ -166,10 +218,11 @@ class TurmaDetailView(generics.RetrieveUpdateDestroyAPIView):
 # HORÁRIOS
 # ============================================================
 
+
 @extend_schema(tags=["Horários"])
 class HorarioListCreateView(generics.ListCreateAPIView):
     queryset = Horario.objects.all().order_by(
-        "dia",
+        "dia_semana",
         "hora_inicio",
     )
     serializer_class = HorarioSerializer
@@ -186,6 +239,7 @@ class HorarioDetailView(generics.RetrieveUpdateDestroyAPIView):
 # ============================================================
 # RELACIONAMENTO: SALA POSSUI RECURSO
 # ============================================================
+
 
 @extend_schema(tags=["Relacionamentos"])
 class PossuiListCreateView(generics.ListCreateAPIView):
@@ -211,6 +265,7 @@ class PossuiDetailView(generics.RetrieveDestroyAPIView):
 # RELACIONAMENTO: DISCIPLINA NECESSITA DE RECURSO
 # ============================================================
 
+
 @extend_schema(tags=["Relacionamentos"])
 class NecessitaDeListCreateView(generics.ListCreateAPIView):
     queryset = NecessitaDe.objects.select_related(
@@ -235,22 +290,25 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
 # ALOCAÇÕES
 # ============================================================
 
+
 @extend_schema_view(
     get=extend_schema(
         tags=["Alocações"],
         summary="Lista alocações",
+        description="Coordenação e administração consultam as alocações. Professores consultam somente as próprias aulas.",
     ),
     post=extend_schema(
         tags=["Alocações"],
         summary="Cria uma alocação",
         description=(
             "Cria uma alocação validando conflitos de sala, professor, "
-            "turma e recursos necessários."
+            "turma e recursos necessários no mesmo semestre. Horários são semanais; sala e turma podem ser nulas."
         ),
         responses={
             201: AlocacaoSerializer,
             400: OpenApiResponse(
-                description="Dados inválidos ou recursos insuficientes."
+                response=ErroApiSerializer,
+                description="Dados inválidos ou recursos insuficientes.",
             ),
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
@@ -262,9 +320,7 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
                 "Conflito de sala",
                 value={
                     "erro": "conflito_sala",
-                    "detalhe": (
-                        "A sala já está ocupada nesse horário."
-                    ),
+                    "detalhe": ("A sala já está ocupada nesse horário."),
                 },
                 response_only=True,
                 status_codes=["409"],
@@ -273,9 +329,7 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
                 "Conflito de professor",
                 value={
                     "erro": "conflito_professor",
-                    "detalhe": (
-                        "O professor já possui uma aula nesse horário."
-                    ),
+                    "detalhe": ("O professor já possui uma aula nesse horário."),
                 },
                 response_only=True,
                 status_codes=["409"],
@@ -284,9 +338,7 @@ class NecessitaDeDetailView(generics.RetrieveDestroyAPIView):
                 "Conflito de turma",
                 value={
                     "erro": "conflito_turma",
-                    "detalhe": (
-                        "A turma já possui uma aula nesse horário."
-                    ),
+                    "detalhe": ("A turma já possui uma aula nesse horário."),
                 },
                 response_only=True,
                 status_codes=["409"],
@@ -313,12 +365,19 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
                 alocacao,
                 ator=self.request.user,
             )
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
+            queryset = queryset.filter(professor__usuario=self.request.user)
+        return queryset
 
 
 @extend_schema(tags=["Alocações"])
 @extend_schema_view(
     put=extend_schema(
         responses={
+            200: AlocacaoSerializer,
+            400: ErroApiSerializer,
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
                 description="A alteração gera conflito de alocação.",
@@ -327,6 +386,8 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
     ),
     patch=extend_schema(
         responses={
+            200: AlocacaoSerializer,
+            400: ErroApiSerializer,
             409: OpenApiResponse(
                 response=ErroConflitoSerializer,
                 description="A alteração gera conflito de alocação.",
@@ -363,11 +424,17 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
                 ator=self.request.user,
             )
             instance.delete()
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
+            queryset = queryset.filter(professor__usuario=self.request.user)
+        return queryset
 
 
 # ============================================================
 # TROCA ADMINISTRATIVA DE SALA E/OU HORÁRIO
 # ============================================================
+
 
 @extend_schema(
     tags=["Alocações"],
@@ -379,13 +446,15 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     request=TrocaAlocacaoSerializer,
     responses={
         200: OpenApiResponse(
-            description="Alocação atualizada e histórico registrado."
+            response=TrocaRespostaSerializer,
+            description="Alocação atualizada e histórico registrado.",
         ),
         400: OpenApiResponse(
-            description="Dados inválidos ou motivo da troca não informado."
+            response=ErroApiSerializer,
+            description="Dados inválidos ou motivo da troca não informado.",
         ),
         404: OpenApiResponse(
-            description="Alocação não encontrada."
+            response=ErroApiSerializer, description="Alocação não encontrada."
         ),
         409: OpenApiResponse(
             response=ErroConflitoSerializer,
@@ -399,7 +468,7 @@ class AlocacaoTrocaView(APIView):
     def post(self, request, pk):
         with transaction.atomic():
             alocacao = get_object_or_404(
-                Alocacao.objects.select_for_update().select_related(
+                Alocacao.objects.select_for_update(of=("self",)).select_related(
                     "horario",
                     "professor",
                     "sala",
@@ -417,6 +486,7 @@ class AlocacaoTrocaView(APIView):
             serializer.is_valid(raise_exception=True)
 
             dados = serializer.validated_data
+            sala_anterior = alocacao.sala
 
             alocacao.sala = dados.get("sala", alocacao.sala)
             alocacao.horario = dados.get("horario", alocacao.horario)
@@ -427,6 +497,9 @@ class AlocacaoTrocaView(APIView):
                 alocacao=alocacao,
                 motivo=dados["motivo"],
                 data_alteracao=timezone.now(),
+                usuario=request.user,
+                sala_anterior=sala_anterior,
+                sala_nova=alocacao.sala,
             )
 
             notificacoes.notificar_alocacao_trocada(
@@ -448,9 +521,18 @@ class AlocacaoTrocaView(APIView):
 # HISTÓRICO
 # ============================================================
 
+
 @extend_schema(
     tags=["Histórico"],
     description="Lista o histórico. Aceita o filtro ?alocacao=<id>.",
+    parameters=[
+        OpenApiParameter(
+            "alocacao",
+            OpenApiTypes.INT,
+            OpenApiParameter.QUERY,
+            description="Filtra pelo ID da alocação.",
+        )
+    ],
 )
 class HistoricoListView(generics.ListAPIView):
     serializer_class = HistoricoSerializer
@@ -472,9 +554,7 @@ class HistoricoListView(generics.ListAPIView):
             if not alocacao_id.isdigit():
                 return queryset.none()
 
-            queryset = queryset.filter(
-                alocacao_id=int(alocacao_id)
-            )
+            queryset = queryset.filter(alocacao_id=int(alocacao_id))
 
         return queryset
 
@@ -483,13 +563,23 @@ class HistoricoListView(generics.ListAPIView):
 # PAINEL PÚBLICO
 # ============================================================
 
+
 @extend_schema(
     tags=["Painel"],
     description="Aulas do dia para o painel da TV. Público. Aceita ?data=AAAA-MM-DD.",
+    parameters=[
+        OpenApiParameter(
+            "data",
+            OpenApiTypes.DATE,
+            OpenApiParameter.QUERY,
+            description="Dia de consulta. Se omitido, usa a data atual.",
+        )
+    ],
     responses={
         200: PainelSerializer,
         400: OpenApiResponse(
-            description="Data inválida. Use o formato AAAA-MM-DD."
+            response=ErroDataPainelSerializer,
+            description="Data inválida. Use o formato AAAA-MM-DD.",
         ),
     },
 )
@@ -506,23 +596,21 @@ class PainelView(APIView):
                 dia = date.fromisoformat(data_param)
             except ValueError:
                 return Response(
-                    {
-                        "detail": (
-                            "Data inválida. Use o formato AAAA-MM-DD."
-                        )
-                    },
+                    {"detail": ("Data inválida. Use o formato AAAA-MM-DD.")},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
         else:
             dia = agora.date()
 
         alocacoes = (
-            Alocacao.objects.filter(horario__dia=dia)
+            Alocacao.objects.filter(horario__dia_semana=dia.isoweekday())
+            .filter(semestre_na_data(dia))
             .select_related(
                 "horario",
                 "sala",
                 "professor",
-                "turma__semestre",
+                "semestre",
+                "turma__curso",
                 "disciplina",
             )
             .order_by(
@@ -545,30 +633,28 @@ class PainelView(APIView):
             else:
                 situacao = "proxima"
 
-            aulas.append({
-                "id": alocacao.id,
-                "hora_inicio": alocacao.horario.hora_inicio.strftime(
-                    "%H:%M"
-                ),
-                "hora_fim": alocacao.horario.hora_fim.strftime(
-                    "%H:%M"
-                ),
-                "sala": alocacao.sala.nome,
-                "disciplina": alocacao.disciplina.nome,
-                "professor": alocacao.professor.nome,
-                "turma": (
-                    f"{alocacao.turma.semestre.ano}/"
-                    f"{alocacao.turma.semestre.periodo}"
-                ),
-                "situacao": situacao,
-            })
+            aulas.append(
+                {
+                    "id": alocacao.id,
+                    "hora_inicio": alocacao.horario.hora_inicio.strftime("%H:%M"),
+                    "hora_fim": alocacao.horario.hora_fim.strftime("%H:%M"),
+                    "sala": alocacao.sala.nome if alocacao.sala else None,
+                    "disciplina": alocacao.disciplina.nome,
+                    "professor": alocacao.professor.nome,
+                    "turma": (str(alocacao.turma) if alocacao.turma else None),
+                    "situacao": situacao,
+                }
+            )
 
-        return Response({
-            "data": dia.isoformat(),
-            "atualizado_em": agora.isoformat(),
-            "aulas": aulas,
-        })
-    
+        return Response(
+            {
+                "data": dia.isoformat(),
+                "atualizado_em": agora.isoformat(),
+                "aulas": aulas,
+            }
+        )
+
+
 # ============================================================
 # PROFESSORES
 # ============================================================
@@ -586,10 +672,10 @@ class ProfessorDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
 
-
 # ============================================================
 # CONSULTAS DO PROFESSOR
 # ============================================================
+
 
 @extend_schema(
     tags=["Professores"],
@@ -604,8 +690,8 @@ class MinhasAulasDiaView(generics.ListAPIView):
         usuario = self.request.user
 
         aulas = Alocacao.objects.filter(
-            horario__dia=hoje,
-        )
+            horario__dia_semana=hoje.isoweekday(),
+        ).filter(semestre_na_data(hoje))
 
         if usuario.tipo == Usuario.TipoUsuario.PROFESSOR:
             aulas = aulas.filter(professor__usuario=usuario)
@@ -632,11 +718,12 @@ class MinhasAulasSemanaView(generics.ListAPIView):
         usuario = self.request.user
 
         inicio_semana = hoje - timedelta(days=hoje.weekday())
-        fim_semana = inicio_semana + timedelta(days=6)
 
-        aulas = Alocacao.objects.filter(
-            horario__dia__range=(inicio_semana, fim_semana),
-        )
+        condicao = Q(pk__in=[])
+        for deslocamento in range(7):
+            dia = inicio_semana + timedelta(days=deslocamento)
+            condicao |= Q(horario__dia_semana=dia.isoweekday()) & semestre_na_data(dia)
+        aulas = Alocacao.objects.filter(condicao)
 
         if usuario.tipo == Usuario.TipoUsuario.PROFESSOR:
             aulas = aulas.filter(professor__usuario=usuario)
@@ -648,7 +735,7 @@ class MinhasAulasSemanaView(generics.ListAPIView):
             "turma",
             "horario",
         ).order_by(
-            "horario__dia",
+            "horario__dia_semana",
             "horario__hora_inicio",
         )
 
@@ -656,6 +743,7 @@ class MinhasAulasSemanaView(generics.ListAPIView):
 # ============================================================
 # COORDENADORES
 # ============================================================
+
 
 @extend_schema(tags=["Coordenadores"])
 class CoordenadorListCreateView(generics.ListCreateAPIView):

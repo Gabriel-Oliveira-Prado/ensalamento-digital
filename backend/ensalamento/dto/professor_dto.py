@@ -5,5 +5,5 @@ from dataclasses import dataclass
 class ProfessorDTO:
     id: int
     nome: str
-    matricula: int
-    usuario_id: int
+    email: str | None
+    usuario_id: int | None
