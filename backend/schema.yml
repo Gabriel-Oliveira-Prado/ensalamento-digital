@@ -2100,6 +2100,30 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/web-push/inscricoes/:
+    post:
+      operationId: ensalamento_web_push_inscricoes_create
+      tags:
+      - Notificações
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InscricaoWebPush'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InscricaoWebPush'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InscricaoWebPush'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          description: No response body
   /api/usuarios/:
     post:
       operationId: usuarios_create
@@ -2284,6 +2308,18 @@ components:
       - id
       - professor
       - semestre
+    ChavesWebPush:
+      type: object
+      properties:
+        p256dh:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{87}$
+        auth:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+      required:
+      - auth
+      - p256dh
     Coordenador:
       type: object
       properties:
@@ -2516,6 +2552,18 @@ components:
       - hora_inicio
       - id
       - turno
+    InscricaoWebPush:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 1024
+        keys:
+          $ref: '#/components/schemas/ChavesWebPush'
+      required:
+      - endpoint
+      - keys
     LoginCredenciais:
       type: object
       properties:

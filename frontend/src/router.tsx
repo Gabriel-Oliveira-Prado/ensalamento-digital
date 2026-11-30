@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/admin/auth/login.page";
 import { HistoryPage } from "./pages/admin/history.page";
 import { HomePage } from "./pages/admin/home.page";
 import { RegisterPage } from "./pages/admin/register.page";
+import { NotificationsPage } from "./pages/admin/notifications.page";
 import { RequestPage } from "./pages/admin/request.page";
 import { PainelTvPage } from "./pages/tv/painel.page";
 
@@ -18,6 +19,11 @@ export const router = createBrowserRouter([
             {
                 path: "/painel",
                 element: <PainelTvPage />,
+            },
+
+            {
+                element: <ProtectedRoute />,
+                children: [{ path: "/avisos", element: <NotificationsPage /> }],
             },
 
             {

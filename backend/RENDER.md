@@ -61,9 +61,8 @@ Origens adicionais do frontend devem ser incluídas em `CORS_ALLOWED_ORIGINS`,
 separadas por vírgula. O domínio de produção já está indicado acima.
 
 O plano gratuito do Render suspende o serviço após inatividade e pode demorar
-para responder à primeira requisição. O banco continua na Azure. Push Firebase
-depende das credenciais próprias do projeto Firebase; não é configurado por
-este deploy.
+para responder à primeira requisição. O banco continua na Azure.
+Para habilitar Web Push, siga a configuração VAPID no [README](README.md).
 
 Não há servidor de e-mail configurado por este deploy. Caso seja necessário,
 configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e `SMTP_PASSWORD` e confira as

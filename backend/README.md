@@ -79,7 +79,8 @@ Acesse o painel em `http://127.0.0.1:8000/admin/`. Não compartilhe a conta ou s
 | `POSTGRES_CONN_MAX_AGE` | `60` | Tempo de reutilização das conexões em segundos |
 | `POSTGRES_SSLMODE` | `require` | Exige TLS no Azure |
 | `POSTGRES_SSLROOTCERT` | vazio | Opcional; caminho do certificado raiz para `verify-full` |
-| `FIREBASE_CREDENTIALS_PATH` | vazio | Caminho local das credenciais do Firebase, se usadas |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | vazio | Chave VAPID privada no formato PEM |
+| `WEB_PUSH_VAPID_SUBJECT` | vazio | Contato VAPID no formato `mailto:` |
 
 Com as migrations aplicadas e o servidor iniciado, a API fica disponível em `http://127.0.0.1:8000/`.
 
@@ -134,6 +135,26 @@ Exemplo de login local, depois de iniciar a API:
 $body = @{ email = "professor.demo@example.test"; password = "IntegracaoProf@2026!" } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/auth/token/" -ContentType "application/json" -Body $body
 ```
+
+## Notificações Web Push
+
+A PWA recebe pelo serviço de push do navegador. No iPhone/iPad (16.4 ou
+superior), adicione a PWA à tela de início antes de ativar os avisos.
+
+1. Em uma pasta fora do repositório, gere um par VAPID uma vez com `vapid --gen` (CLI da dependência
+   `py-vapid`). Execute `vapid --applicationServerKey` e copie a chave
+   pública para `VITE_WEB_PUSH_VAPID_PUBLIC_KEY` no Vercel.
+2. No Render, configure `WEB_PUSH_VAPID_PRIVATE_KEY` com o conteúdo de
+   `private_key.pem` e `WEB_PUSH_VAPID_SUBJECT` com um contato no
+   formato `mailto:infra@exemplo.com`. Mantenha os arquivos privados
+   fora do Git. Guarde a mesma chave para preservar as inscrições.
+3. Aplique `python manage.py migrate` no PostgreSQL. Publique o backend
+   e a PWA em HTTPS e abra **Avisos** para ativar as notificações.
+
+A API autentica e associa cada inscrição à conta que a registrou. Cada
+troca de sala ou horário pela rota de troca salva o aviso e tenta enviar
+o push após o commit. O aviso continua na API se o envio falhar. Inscrições
+marcadas como expiradas pelo navegador são removidas.
 
 ## Testes
 

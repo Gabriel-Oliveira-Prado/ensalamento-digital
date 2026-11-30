@@ -1,3 +1,10 @@
+import base64
+import json
+import os
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework import status
@@ -2081,6 +2088,69 @@ class TrocaHistoricoPainelTests(TestCase):
             self.alocacao.historico.first().motivo,
             "Ar-condicionado quebrado",
         )
+
+    def test_aviso_da_troca_e_privado_e_pode_ser_marcado_como_lido(self):
+        endpoint = "https://fcm.googleapis.com/fcm/send/inscricao-teste"
+        chave = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+            Encoding.X962, PublicFormat.UncompressedPoint
+        )
+        inscricao = {
+            "endpoint": endpoint,
+            "keys": {
+                "p256dh": base64.urlsafe_b64encode(chave).decode().rstrip("="),
+                "auth": base64.urlsafe_b64encode(b"0" * 16).decode().rstrip("="),
+            },
+        }
+        url = "/api/ensalamento/web-push/inscricoes/"
+        self.client.force_authenticate(user=self.professor_usuario)
+        self.assertEqual(self.client.post(url, inscricao, format="json").status_code, 204)
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(self.client.post(url, inscricao, format="json").status_code, 409)
+
+        chave_vapid = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+            Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()
+        )
+        with (
+            patch.dict(os.environ, {
+                "WEB_PUSH_VAPID_PRIVATE_KEY": chave_vapid.decode(),
+                "WEB_PUSH_VAPID_SUBJECT": "mailto:infra@example.com",
+            }),
+            patch("ensalamento.services.web_push.webpush") as webpush,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            resposta = self.client.post(
+                self.url,
+                {"sala": self.sala_b.id, "motivo": "Manutencao na sala"},
+                format="json",
+            )
+            webpush.assert_not_called()
+
+        self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+        aviso = self.professor_usuario.notificacoes.get()
+        webpush.assert_called_once()
+        self.assertEqual(webpush.call_args.kwargs["subscription_info"], inscricao)
+        self.assertEqual(json.loads(webpush.call_args.kwargs["data"]), {
+            "titulo": aviso.titulo,
+            "mensagem": aviso.mensagem,
+        })
+        lista_url = "/api/ensalamento/notificacoes/"
+        leitura_url = f"{lista_url}{aviso.pk}/lida/"
+        self.assertEqual(self.client.get(lista_url).json(), [])
+        self.assertEqual(
+            self.client.patch(leitura_url).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        self.client.force_authenticate(user=self.professor_usuario)
+        avisos = self.client.get(lista_url).json()
+        self.assertEqual([item["id"] for item in avisos], [aviso.pk])
+        self.assertFalse(avisos[0]["lida"])
+        self.assertEqual(
+            self.client.patch(leitura_url).status_code,
+            status.HTTP_200_OK,
+        )
+        aviso.refresh_from_db()
+        self.assertTrue(aviso.lida)
 
     def test_troca_de_horario(self):
         self.client.force_authenticate(user=self.admin)
