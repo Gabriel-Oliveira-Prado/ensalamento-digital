@@ -7,6 +7,7 @@ from contas.models import Usuario
 from .models import (
     Alocacao,
     Coordenador,
+    Curso,
     Disciplina,
     Historico,
     Horario,
@@ -18,6 +19,73 @@ from .models import (
     Semestre,
     Turma,
 )
+
+
+class CursoCrudTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = Usuario.objects.create_user(
+            email="admin-curso@teste.com",
+            password="SenhaForte@123456",
+            tipo=Usuario.TipoUsuario.ADMINISTRADOR,
+        )
+        self.professor = Usuario.objects.create_user(
+            email="professor-curso@teste.com",
+            password="SenhaForte@123456",
+            tipo=Usuario.TipoUsuario.PROFESSOR,
+        )
+        self.curso = Curso.objects.create(
+            nome="Computação",
+            sigla="COMP",
+            area="Tecnologia",
+        )
+
+    def test_administrador_pode_criar_ler_atualizar_e_excluir_curso(self):
+        self.client.force_authenticate(user=self.admin)
+        criado = self.client.post(
+            "/api/ensalamento/cursos/",
+            {
+                "nome": "Engenharia",
+                "sigla": "ENG",
+                "area": "Tecnologia",
+            },
+            format="json",
+        )
+        self.assertEqual(criado.status_code, status.HTTP_201_CREATED)
+        curso_id = criado.data["id"]
+
+        lido = self.client.get(f"/api/ensalamento/cursos/{curso_id}/")
+        self.assertEqual(lido.status_code, status.HTTP_200_OK)
+
+        atualizado = self.client.patch(
+            f"/api/ensalamento/cursos/{curso_id}/",
+            {"area": "Engenharias"},
+            format="json",
+        )
+        self.assertEqual(atualizado.status_code, status.HTTP_200_OK)
+        self.assertEqual(atualizado.data["area"], "Engenharias")
+
+        excluido = self.client.delete(
+            f"/api/ensalamento/cursos/{curso_id}/",
+        )
+        self.assertEqual(excluido.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Curso.objects.filter(pk=curso_id).exists())
+
+    def test_professor_pode_consultar_mas_nao_gerenciar_cursos(self):
+        self.client.force_authenticate(user=self.professor)
+        self.assertEqual(
+            self.client.get("/api/ensalamento/cursos/").status_code,
+            status.HTTP_200_OK,
+        )
+        resposta = self.client.post(
+            "/api/ensalamento/cursos/",
+            {"nome": "Novo", "area": "Tecnologia"},
+            format="json",
+        )
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
 
 
 class RecursoCrudTests(TestCase):
@@ -132,6 +200,7 @@ class SalaCrudTests(TestCase):
             nome="B204",
             capacidade=40,
             tipo="Sala de aula",
+            andar="1",
         )
 
     def test_professor_pode_listar_salas(self):
@@ -144,6 +213,56 @@ class SalaCrudTests(TestCase):
         self.assertEqual(resposta.status_code, status.HTTP_200_OK)
         self.assertEqual(len(resposta.data), 1)
 
+    def test_salas_livres_usa_dia_da_semana_e_semestre_da_data(self):
+        self.client.force_authenticate(user=self.admin)
+        curso = Curso.objects.create(nome="Computação", area="Tecnologia")
+        disciplina = Disciplina.objects.create(
+            curso=curso,
+            nome="Banco de Dados",
+        )
+        professor = Professor.objects.create(
+            nome="Professor",
+            usuario=self.professor,
+        )
+        horario = Horario.objects.create(
+            dia_semana=1,
+            hora_inicio="09:00",
+            hora_fim="10:00",
+            turno="Manhã",
+        )
+        semestre = Semestre.objects.create(ano=2026, periodo=2)
+        Alocacao.objects.create(
+            horario=horario,
+            professor=professor,
+            sala=self.sala,
+            disciplina=disciplina,
+            semestre=semestre,
+        )
+
+        resposta = self.client.get(
+            "/api/ensalamento/salas-livres/",
+            {
+                "data": "2026-11-30",
+                "hora_inicio": "09:15",
+                "hora_fim": "09:45",
+            },
+        )
+
+        self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+        self.assertEqual(resposta.data["total_salas_livres"], 0)
+
+        resposta_dia_diferente = self.client.get(
+            "/api/ensalamento/salas-livres/",
+            {
+                "data": "2026-12-01",
+                "hora_inicio": "09:15",
+                "hora_fim": "09:45",
+            },
+        )
+
+        self.assertEqual(resposta_dia_diferente.status_code, status.HTTP_200_OK)
+        self.assertEqual(resposta_dia_diferente.data["total_salas_livres"], 1)
+
     def test_administrador_pode_criar_sala(self):
         self.client.force_authenticate(user=self.admin)
 
@@ -153,6 +272,7 @@ class SalaCrudTests(TestCase):
                 "nome": "Laboratório 1",
                 "capacidade": 30,
                 "tipo": "Laboratório",
+                "andar": "1",
             },
             format="json",
         )
@@ -175,6 +295,7 @@ class SalaCrudTests(TestCase):
                 "nome": "Sala proibida",
                 "capacidade": 20,
                 "tipo": "Sala de aula",
+                "andar": "1",
             },
             format="json",
         )
@@ -223,6 +344,7 @@ class SalaCrudTests(TestCase):
                 "nome": "Sala inválida",
                 "capacidade": -1,
                 "tipo": "Sala de aula",
+                "andar": "1",
             },
             format="json",
         )
@@ -247,7 +369,12 @@ class DisciplinaCrudTests(TestCase):
             tipo=Usuario.TipoUsuario.PROFESSOR,
         )
 
+        self.curso = Curso.objects.create(
+            nome="Computação",
+            area="Tecnologia",
+        )
         self.disciplina = Disciplina.objects.create(
+            curso=self.curso,
             nome="Banco de Dados"
         )
 
@@ -269,7 +396,7 @@ class DisciplinaCrudTests(TestCase):
 
         resposta = self.client.post(
             "/api/ensalamento/disciplinas/",
-            {"nome": "Engenharia de Software"},
+            {"curso": self.curso.id, "nome": "Engenharia de Software"},
             format="json",
         )
 
@@ -288,7 +415,7 @@ class DisciplinaCrudTests(TestCase):
 
         resposta = self.client.post(
             "/api/ensalamento/disciplinas/",
-            {"nome": "Nova Disciplina"},
+            {"curso": self.curso.id, "nome": "Nova Disciplina"},
             format="json",
         )
 
@@ -339,7 +466,7 @@ class DisciplinaCrudTests(TestCase):
 
         resposta = self.client.post(
             "/api/ensalamento/disciplinas/",
-            {"nome": "   "},
+            {"curso": self.curso.id, "nome": "   "},
             format="json",
         )
 
@@ -430,16 +557,12 @@ class TurmaCrudTests(TestCase):
             tipo=Usuario.TipoUsuario.PROFESSOR,
         )
 
-        self.semestre = Semestre.objects.create(
-            ano=2026,
-            periodo=2,
-            data_inicio="2026-08-01",
-            data_fim="2026-12-15",
-        )
-
+        self.curso = Curso.objects.create(nome="Computação", area="Tecnologia")
         self.turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=2,
+            turno="Manhã",
             qtd_aluno=35,
-            semestre=self.semestre,
         )
 
     def test_professor_pode_listar_turmas(self):
@@ -462,7 +585,9 @@ class TurmaCrudTests(TestCase):
             "/api/ensalamento/turmas/",
             {
                 "qtd_aluno": 40,
-                "semestre": self.semestre.id,
+                "curso": self.curso.id,
+                "periodo": 4,
+                "turno": "Tarde",
             },
             format="json",
         )
@@ -474,7 +599,9 @@ class TurmaCrudTests(TestCase):
         self.assertTrue(
             Turma.objects.filter(
                 qtd_aluno=40,
-                semestre=self.semestre,
+                curso=self.curso,
+                periodo=4,
+                turno="Tarde",
             ).exists()
         )
 
@@ -485,7 +612,9 @@ class TurmaCrudTests(TestCase):
             "/api/ensalamento/turmas/",
             {
                 "qtd_aluno": 30,
-                "semestre": self.semestre.id,
+                "curso": self.curso.id,
+                "periodo": 5,
+                "turno": "Tarde",
             },
             format="json",
         )
@@ -539,7 +668,9 @@ class TurmaCrudTests(TestCase):
             "/api/ensalamento/turmas/",
             {
                 "qtd_aluno": -1,
-                "semestre": self.semestre.id,
+                "curso": self.curso.id,
+                "periodo": 6,
+                "turno": "Tarde",
             },
             format="json",
         )
@@ -567,9 +698,10 @@ class HorarioCrudTests(TestCase):
         )
 
         self.horario = Horario.objects.create(
-            dia="2026-11-10",
+            dia_semana=1,
             hora_inicio="08:00:00",
             hora_fim="10:00:00",
+            turno="Manhã",
         )
 
     def test_professor_pode_listar_horarios(self):
@@ -591,9 +723,10 @@ class HorarioCrudTests(TestCase):
         resposta = self.client.post(
             "/api/ensalamento/horarios/",
             {
-                "dia": "2026-11-11",
+                "dia_semana": 2,
                 "hora_inicio": "10:00:00",
                 "hora_fim": "12:00:00",
+                "turno": "Tarde",
             },
             format="json",
         )
@@ -604,9 +737,10 @@ class HorarioCrudTests(TestCase):
         )
         self.assertTrue(
             Horario.objects.filter(
-                dia="2026-11-11",
+                dia_semana=2,
                 hora_inicio="10:00:00",
                 hora_fim="12:00:00",
+                turno="Tarde",
             ).exists()
         )
 
@@ -616,9 +750,10 @@ class HorarioCrudTests(TestCase):
         resposta = self.client.post(
             "/api/ensalamento/horarios/",
             {
-                "dia": "2026-11-12",
+                "dia_semana": 3,
                 "hora_inicio": "14:00:00",
                 "hora_fim": "16:00:00",
+                "turno": "Tarde",
             },
             format="json",
         )
@@ -671,9 +806,10 @@ class HorarioCrudTests(TestCase):
         resposta = self.client.post(
             "/api/ensalamento/horarios/",
             {
-                "dia": "2026-11-13",
+                "dia_semana": 4,
                 "hora_inicio": "14:00:00",
                 "hora_fim": "12:00:00",
+                "turno": "Tarde",
             },
             format="json",
         )
@@ -702,13 +838,19 @@ class RelacionamentoRecursosTests(TestCase):
             nome="B204",
             capacidade=40,
             tipo="Sala de aula",
+            andar="1",
         )
 
         self.recurso = Recurso.objects.create(
             nome="Projetor"
         )
 
+        self.curso = Curso.objects.create(
+            nome="Computação",
+            area="Tecnologia",
+        )
         self.disciplina = Disciplina.objects.create(
+            curso=self.curso,
             nome="Banco de Dados"
         )
 
@@ -802,7 +944,7 @@ class RelacionamentoRecursosTests(TestCase):
         )
 
         resposta = self.client.delete(
-            f"/api/ensalamento/possui/{relacionamento.id}/"
+            f"/api/ensalamento/possui/{self.sala.id}/{self.recurso.id}/"
         )
 
         self.assertEqual(
@@ -812,7 +954,8 @@ class RelacionamentoRecursosTests(TestCase):
 
         self.assertFalse(
             Possui.objects.filter(
-                id=relacionamento.id
+                sala=self.sala,
+                recurso=self.recurso,
             ).exists()
         )
 
@@ -888,7 +1031,7 @@ class RelacionamentoRecursosTests(TestCase):
         )
 
         resposta = self.client.delete(
-            f"/api/ensalamento/necessita-de/{relacionamento.id}/"
+            f"/api/ensalamento/necessita-de/{self.disciplina.id}/{self.recurso.id}/"
         )
 
         self.assertEqual(
@@ -898,7 +1041,8 @@ class RelacionamentoRecursosTests(TestCase):
 
         self.assertFalse(
             NecessitaDe.objects.filter(
-                id=relacionamento.id
+                disciplina=self.disciplina,
+                recurso=self.recurso,
             ).exists()
         )
 class AlocacaoCrudTests(TestCase):
@@ -925,19 +1069,17 @@ class AlocacaoCrudTests(TestCase):
 
         self.professor = Professor.objects.create(
             nome="Professor Teste",
-            matricula=123456,
+            email=self.professor_usuario.email,
             usuario=self.professor_usuario,
         )
 
-        self.coordenador = Coordenador.objects.create(
-            nome="Coordenador Teste",
-            usuario=self.coordenador_usuario,
-        )
+        self.coordenador = self.coordenador_usuario
 
         self.sala = Sala.objects.create(
             nome="B204",
             capacidade=40,
             tipo="Sala de aula",
+            andar="1",
         )
 
         self.semestre = Semestre.objects.create(
@@ -947,19 +1089,27 @@ class AlocacaoCrudTests(TestCase):
             data_fim="2026-12-15",
         )
 
+        self.curso = Curso.objects.create(
+            nome="Computação",
+            area="Tecnologia",
+        )
         self.turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=1,
+            turno="Manhã",
             qtd_aluno=30,
-            semestre=self.semestre,
         )
 
         self.disciplina = Disciplina.objects.create(
+            curso=self.curso,
             nome="Banco de Dados",
         )
 
         self.horario = Horario.objects.create(
-            dia="2026-11-20",
+            dia_semana=5,
             hora_inicio="08:00:00",
             hora_fim="10:00:00",
+            turno="Manhã",
         )
 
         self.alocacao = Alocacao.objects.create(
@@ -968,6 +1118,7 @@ class AlocacaoCrudTests(TestCase):
             sala=self.sala,
             turma=self.turma,
             disciplina=self.disciplina,
+            semestre=self.semestre,
             coordenador=self.coordenador,
         )
 
@@ -978,6 +1129,7 @@ class AlocacaoCrudTests(TestCase):
             "sala": self.sala.id,
             "turma": self.turma.id,
             "disciplina": self.disciplina.id,
+            "semestre": self.semestre.id,
             "coordenador": self.coordenador.id,
         }
 
@@ -998,14 +1150,17 @@ class AlocacaoCrudTests(TestCase):
 
     def test_administrador_pode_criar_alocacao(self):
         novo_horario = Horario.objects.create(
-            dia="2026-11-21",
+            dia_semana=6,
             hora_inicio="08:00:00",
             hora_fim="10:00:00",
+            turno="Manhã",
         )
 
         nova_turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=2,
+            turno="Manhã",
             qtd_aluno=25,
-            semestre=self.semestre,
         )
 
         self.client.force_authenticate(user=self.admin)
@@ -1016,6 +1171,7 @@ class AlocacaoCrudTests(TestCase):
             "sala": self.sala.id,
             "turma": nova_turma.id,
             "disciplina": self.disciplina.id,
+            "semestre": self.semestre.id,
             "coordenador": self.coordenador.id,
         }
 
@@ -1048,8 +1204,10 @@ class AlocacaoCrudTests(TestCase):
 
     def test_nao_pode_alocar_sala_em_horario_conflitante(self):
         nova_turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=3,
+            turno="Manhã",
             qtd_aluno=20,
-            semestre=self.semestre,
         )
 
         self.client.force_authenticate(user=self.admin)
@@ -1065,23 +1223,154 @@ class AlocacaoCrudTests(TestCase):
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
         )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_sala",
         )
+
+    def test_sobreposicao_parcial_de_intervalo_e_conflito(self):
+        horario_sobreposto = Horario.objects.create(
+            dia_semana=5,
+            hora_inicio="09:00:00",
+            hora_fim="11:00:00",
+            turno="Manhã",
+        )
+        outra_turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=5,
+            turno="Manhã",
+            qtd_aluno=20,
+        )
+        outro_usuario = Usuario.objects.create_user(
+            email="sobreposicao@teste.com",
+            password="SenhaForte@123456",
+            tipo=Usuario.TipoUsuario.PROFESSOR,
+        )
+        outro_professor = Professor.objects.create(
+            nome="Professor Sobreposição",
+            email=outro_usuario.email,
+            usuario=outro_usuario,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            {
+                "horario": horario_sobreposto.id,
+                "professor": outro_professor.id,
+                "sala": self.sala.id,
+                "turma": outra_turma.id,
+                "disciplina": self.disciplina.id,
+                "semestre": self.semestre.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(resposta.data["erro"], "conflito_sala")
+
+    def test_mesma_hora_em_semestres_diferentes_e_permitida(self):
+        outro_semestre = Semestre.objects.create(
+            ano=2027,
+            periodo=1,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            {
+                "horario": self.horario.id,
+                "professor": self.professor.id,
+                "sala": self.sala.id,
+                "turma": self.turma.id,
+                "disciplina": self.disciplina.id,
+                "semestre": outro_semestre.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(resposta.status_code, status.HTTP_201_CREATED, resposta.data)
+
+    def test_alocacao_sem_sala_ou_turma_e_permitida(self):
+        user = Usuario.objects.create_user(
+            email="sem-recursos@teste.com",
+            password="SenhaForte@123456",
+            tipo=Usuario.TipoUsuario.PROFESSOR,
+        )
+        professor = Professor.objects.create(
+            nome="Professor sem sala",
+            email=user.email,
+            usuario=user,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            {
+                "horario": self.horario.id,
+                "professor": professor.id,
+                "sala": None,
+                "turma": None,
+                "disciplina": self.disciplina.id,
+                "semestre": self.semestre.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(resposta.status_code, status.HTTP_201_CREATED, resposta.data)
+        self.assertIsNone(resposta.data["sala"])
+        self.assertIsNone(resposta.data["turma"])
+
+    def test_professor_consulta_apenas_suas_alocacoes(self):
+        outro_usuario = Usuario.objects.create_user(
+            email="outro-lista@teste.com",
+            password="SenhaForte@123456",
+            tipo=Usuario.TipoUsuario.PROFESSOR,
+        )
+        outro_professor = Professor.objects.create(
+            nome="Outro professor",
+            email=outro_usuario.email,
+            usuario=outro_usuario,
+        )
+        outro_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+        outra_alocacao = Alocacao.objects.create(
+            horario=outro_horario,
+            professor=outro_professor,
+            disciplina=self.disciplina,
+            semestre=self.semestre,
+        )
+
+        self.client.force_authenticate(user=self.professor_usuario)
+        lista = self.client.get("/api/ensalamento/alocacoes/")
+        detalhe = self.client.get(
+            f"/api/ensalamento/alocacoes/{outra_alocacao.id}/"
+        )
+
+        self.assertEqual(lista.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(lista.data), 1)
+        self.assertEqual(lista.data[0]["id"], self.alocacao.id)
+        self.assertEqual(detalhe.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_nao_pode_alocar_professor_em_horario_conflitante(self):
         nova_sala = Sala.objects.create(
             nome="B205",
             capacidade=40,
             tipo="Sala de aula",
+            andar="1",
         )
 
         nova_turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=4,
+            turno="Manhã",
             qtd_aluno=20,
-            semestre=self.semestre,
         )
 
         self.client.force_authenticate(user=self.admin)
@@ -1097,11 +1386,11 @@ class AlocacaoCrudTests(TestCase):
         )
 
         self.assertEqual(
-            resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
+        resposta.status_code,
+        status.HTTP_409_CONFLICT,
+    )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_professor",
         )
 
@@ -1110,6 +1399,7 @@ class AlocacaoCrudTests(TestCase):
             nome="B206",
             capacidade=40,
             tipo="Sala de aula",
+            andar="1",
         )
 
         outro_professor_usuario = Usuario.objects.create_user(
@@ -1120,7 +1410,7 @@ class AlocacaoCrudTests(TestCase):
 
         novo_professor = Professor.objects.create(
             nome="Outro Professor",
-            matricula=654321,
+            email=outro_professor_usuario.email,
             usuario=outro_professor_usuario,
         )
 
@@ -1138,61 +1428,62 @@ class AlocacaoCrudTests(TestCase):
 
         self.assertEqual(
             resposta.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
         )
         self.assertEqual(
-            resposta.data["erro"][0],
+            resposta.data["erro"],
             "conflito_turma",
         )
 
    
-def test_alteracao_de_sala_deve_usar_rota_de_troca(self):
-    nova_sala = Sala.objects.create(
-        nome="B207",
-        capacidade=40,
-        tipo="Sala de aula",
-    )
+    def test_alteracao_de_sala_deve_usar_rota_de_troca(self):
+        nova_sala = Sala.objects.create(
+            nome="B207",
+            capacidade=40,
+            tipo="Sala de aula",
+            andar="1",
+        )
 
-    self.client.force_authenticate(user=self.admin)
+        self.client.force_authenticate(user=self.admin)
 
-    resposta = self.client.patch(
-        f"/api/ensalamento/alocacoes/{self.alocacao.id}/",
-        {"sala": nova_sala.id},
-        format="json",
-    )
+        resposta = self.client.patch(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/",
+            {"sala": nova_sala.id},
+            format="json",
+        )
 
-    self.assertEqual(
-        resposta.status_code,
-        status.HTTP_400_BAD_REQUEST,
-    )
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
-    self.alocacao.refresh_from_db()
+        self.alocacao.refresh_from_db()
 
-    self.assertEqual(self.alocacao.sala, self.sala)
-    self.assertEqual(Historico.objects.count(), 0)
+        self.assertEqual(self.alocacao.sala, self.sala)
+        self.assertEqual(Historico.objects.count(), 0)
 
-    resposta_troca = self.client.post(
-        f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/",
-        {
-            "sala": nova_sala.id,
-            "motivo": "Alteração administrativa de sala",
-        },
-        format="json",
-    )
+        resposta_troca = self.client.post(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/",
+            {
+                "sala": nova_sala.id,
+                "motivo": "Alteração administrativa de sala",
+            },
+            format="json",
+        )
 
-    self.assertEqual(
-        resposta_troca.status_code,
-        status.HTTP_200_OK,
-    )
+        self.assertEqual(
+            resposta_troca.status_code,
+            status.HTTP_200_OK,
+        )
 
-    self.alocacao.refresh_from_db()
+        self.alocacao.refresh_from_db()
 
-    self.assertEqual(self.alocacao.sala, nova_sala)
-    self.assertEqual(Historico.objects.count(), 1)
-    self.assertEqual(
-        self.alocacao.historico.first().motivo,
-        "Alteração administrativa de sala",
-    )
+        self.assertEqual(self.alocacao.sala, nova_sala)
+        self.assertEqual(Historico.objects.count(), 1)
+        self.assertEqual(
+            self.alocacao.historico.first().motivo,
+            "Alteração administrativa de sala",
+        )
 
     def test_administrador_pode_excluir_alocacao(self):
         self.client.force_authenticate(user=self.admin)
@@ -1235,18 +1526,15 @@ class TrocaHistoricoPainelTests(TestCase):
 
         self.professor = Professor.objects.create(
             nome="Professor Troca",
-            matricula=777001,
+            email=self.professor_usuario.email,
             usuario=self.professor_usuario,
         )
-        self.coordenador = Coordenador.objects.create(
-            nome="Coord Troca",
-            usuario=self.coordenador_usuario,
-        )
+        self.coordenador = self.coordenador_usuario
         self.sala_a = Sala.objects.create(
-            nome="A101", capacidade=40, tipo="Sala de aula"
+            nome="A101", capacidade=40, tipo="Sala de aula", andar="1"
         )
         self.sala_b = Sala.objects.create(
-            nome="A102", capacidade=40, tipo="Sala de aula"
+            nome="A102", capacidade=40, tipo="Sala de aula", andar="1"
         )
         self.semestre = Semestre.objects.create(
             ano=2026,
@@ -1254,14 +1542,37 @@ class TrocaHistoricoPainelTests(TestCase):
             data_inicio="2026-08-01",
             data_fim="2026-12-15",
         )
-        self.turma = Turma.objects.create(qtd_aluno=30, semestre=self.semestre)
-        self.turma_2 = Turma.objects.create(qtd_aluno=30, semestre=self.semestre)
-        self.disciplina = Disciplina.objects.create(nome="Redes")
+        self.curso = Curso.objects.create(
+            nome="Redes",
+            area="Tecnologia",
+        )
+        self.turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=1,
+            turno="Manhã",
+            qtd_aluno=30,
+        )
+        self.turma_2 = Turma.objects.create(
+            curso=self.curso,
+            periodo=2,
+            turno="Manhã",
+            qtd_aluno=30,
+        )
+        self.disciplina = Disciplina.objects.create(
+            curso=self.curso,
+            nome="Redes",
+        )
         self.horario = Horario.objects.create(
-            dia="2026-11-20", hora_inicio="08:00:00", hora_fim="10:00:00"
+            dia_semana=5,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
         )
         self.horario_livre = Horario.objects.create(
-            dia="2026-11-20", hora_inicio="10:00:00", hora_fim="12:00:00"
+            dia_semana=5,
+            hora_inicio="10:00:00",
+            hora_fim="12:00:00",
+            turno="Manhã",
         )
 
         self.alocacao = Alocacao.objects.create(
@@ -1270,6 +1581,7 @@ class TrocaHistoricoPainelTests(TestCase):
             sala=self.sala_a,
             turma=self.turma,
             disciplina=self.disciplina,
+            semestre=self.semestre,
             coordenador=self.coordenador,
         )
         self.url = f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/"
@@ -1349,12 +1661,13 @@ class TrocaHistoricoPainelTests(TestCase):
             horario=self.horario_livre,
             professor=Professor.objects.create(
                 nome="Outro",
-                matricula=777002,
+                email=outro_prof_user.email,
                 usuario=outro_prof_user,
             ),
             sala=self.sala_b,
             turma=self.turma_2,
             disciplina=self.disciplina,
+            semestre=self.semestre,
             coordenador=self.coordenador,
         )
         self.client.force_authenticate(user=self.admin)
@@ -1369,7 +1682,10 @@ class TrocaHistoricoPainelTests(TestCase):
             format="json",
         )
 
-        self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_409_CONFLICT,
+        )
         self.alocacao.refresh_from_db()
         self.assertEqual(self.alocacao.sala, self.sala_a)
         self.assertEqual(Historico.objects.count(), 0)
@@ -1474,16 +1790,13 @@ class PerfilUsuarioValidacaoTests(TestCase):
         with self.assertRaises(ValidationError):
             Professor.objects.create(
                 nome="Coord Como Prof",
-                matricula=999001,
                 usuario=self.user_coord,
             )
 
-    def test_coordenador_rejeita_usuario_nao_coordenador(self):
-        with self.assertRaises(ValidationError):
-            Coordenador.objects.create(
-                nome="Prof Como Coord",
-                usuario=self.user_prof,
-            )
+    def test_coordenador_proxy_nao_expoe_usuario_de_outro_tipo(self):
+        self.assertFalse(
+            Coordenador.objects.filter(pk=self.user_prof.pk).exists()
+        )
 
 class ProfessorCoordenadorCrudTests(TestCase):
     def setUp(self):
@@ -1509,13 +1822,12 @@ class ProfessorCoordenadorCrudTests(TestCase):
 
         self.professor = Professor.objects.create(
             nome="Professor Original",
-            matricula=888001,
+            email=self.professor_usuario.email,
             usuario=self.professor_usuario,
         )
 
-        self.coordenador = Coordenador.objects.create(
-            nome="Coordenador Original",
-            usuario=self.coordenador_usuario,
+        self.coordenador = Coordenador.objects.get(
+            pk=self.coordenador_usuario.pk,
         )
 
     def test_professor_pode_listar_professores(self):
@@ -1539,7 +1851,7 @@ class ProfessorCoordenadorCrudTests(TestCase):
             "/api/ensalamento/professores/",
             {
                 "nome": "Novo Professor",
-                "matricula": 888002,
+                "email": novo_usuario.email,
                 "usuario": novo_usuario.id,
             },
             format="json",
@@ -1547,7 +1859,7 @@ class ProfessorCoordenadorCrudTests(TestCase):
 
         self.assertEqual(resposta.status_code, status.HTTP_201_CREATED)
         self.assertTrue(
-            Professor.objects.filter(matricula=888002).exists()
+            Professor.objects.filter(email=novo_usuario.email).exists()
         )
 
     def test_professor_nao_pode_criar_professor(self):

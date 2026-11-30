@@ -5,15 +5,31 @@ from .models import Usuario
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(
-        write_only=True,
+    first_name = serializers.CharField(
+        source="nome",
         required=False,
-        validators=[validate_password]
+    )
+    last_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+    )
+    password = serializers.CharField(
+        write_only=True, required=False, validators=[validate_password]
     )
 
     class Meta:
         model = Usuario
-        fields = ["id", "email", "password", "first_name", "last_name", "tipo"]
+        fields = [
+            "id",
+            "email",
+            "password",
+            "nome",
+            "first_name",
+            "last_name",
+            "matricula",
+            "tipo",
+        ]
         read_only_fields = ["id"]
 
     def validate(self, attrs):
@@ -29,9 +45,14 @@ class UsuarioSerializer(serializers.ModelSerializer):
             tipo = attrs["tipo"]
 
             if solicitante.tipo == Usuario.TipoUsuario.ADMINISTRADOR:
-                if tipo not in [Usuario.TipoUsuario.COORDENADOR, Usuario.TipoUsuario.PROFESSOR]:
+                if tipo not in [
+                    Usuario.TipoUsuario.COORDENADOR,
+                    Usuario.TipoUsuario.PROFESSOR,
+                ]:
                     raise serializers.ValidationError(
-                        {"tipo": "Administrador só pode cadastrar coordenadores e professores."}
+                        {
+                            "tipo": "Administrador só pode cadastrar coordenadores e professores."
+                        }
                     )
             elif solicitante.tipo == Usuario.TipoUsuario.COORDENADOR:
                 if tipo != Usuario.TipoUsuario.PROFESSOR:
@@ -43,6 +64,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password")
+        last_name = validated_data.pop("last_name", "")
+        if last_name:
+            validated_data["nome"] = (
+                f"{validated_data.get('nome', '')} {last_name}"
+            ).strip()
         usuario = Usuario(**validated_data)
         usuario.set_password(password)
         usuario.save()
@@ -50,6 +76,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         password = validated_data.pop("password", None)
+        last_name = validated_data.pop("last_name", "")
+        if last_name:
+            validated_data["nome"] = (
+                f"{validated_data.get('nome', instance.nome)} {last_name}"
+            ).strip()
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         if password:

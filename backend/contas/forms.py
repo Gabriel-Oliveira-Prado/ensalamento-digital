@@ -6,7 +6,7 @@ from .models import Usuario
 class UsuarioCreationForm(UserCreationForm):
     class Meta:
         model = Usuario
-        fields = ("email", "tipo")
+        fields = ("email", "nome", "matricula", "tipo")
 
 
 class UsuarioChangeForm(UserChangeForm):
@@ -14,7 +14,7 @@ class UsuarioChangeForm(UserChangeForm):
         model = Usuario
         fields = (
             "email",
-            "first_name",
-            "last_name",
+            "nome",
+            "matricula",
             "tipo",
         )

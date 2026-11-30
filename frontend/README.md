@@ -81,3 +81,13 @@ Não temos arquivo `.env` (variáveis de ambiente) no momento, então rodar o pr
    npm run dev
    ```
 4. Abra `http://localhost:5173` no seu navegador.
+
+## Página inicial e publicação no Vercel
+
+A raiz `/` abre o login em `/admin/auth`. A área administrativa continua protegida por login, e o painel público permanece acessível em `/painel`.
+
+No Vercel, use Root Directory `frontend`, preset Vite, Build Command `npm run build` e saída `dist`. O arquivo `frontend/vercel.json` direciona a raiz para o login e entrega `index.html` para as rotas `/admin` e `/painel`, permitindo acesso direto e atualização da página. Requisições `/api` não são reescritas para HTML.
+
+Configure `VITE_API_URL` com a URL pública da API para o ambiente remoto. Se o projeto do Vercel estiver ligado a uma cópia em outro repositório, estas alterações também precisam ser publicadas nessa cópia para chegar ao site.
+
+Referência: [configuração de SPAs Vite no Vercel](https://vercel.com/docs/frameworks/frontend/vite#using-vite-to-make-spas).
