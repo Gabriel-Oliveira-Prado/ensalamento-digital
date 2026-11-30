@@ -14,7 +14,7 @@ export function useClassrooms() {
 
     return useQuery({
         queryKey: ["classrooms", access],
-        queryFn: async () => api.get<ClassroomType[]>("/ensalamento/salas/"),
+        queryFn: async () => (await api.get<ClassroomType[]>("/ensalamento/salas/")).data,
         staleTime: 1000 * 60,
         refetchOnWindowFocus: true,
         enabled: !!access,
