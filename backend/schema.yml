@@ -8,10 +8,11 @@ paths:
   /api/auth/token/:
     post:
       operationId: auth_token_create
-      description: Autentica o usuário por e-mail e senha e retorna os tokens JWT.
-      summary: Realiza o login do usuário
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
       tags:
-      - Autenticação
+      - auth
       requestBody:
         content:
           application/json:
@@ -29,20 +30,16 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginTokenResponse'
+                $ref: '#/components/schemas/LoginTokenObtainPair'
           description: ''
-        '400':
-          description: Dados inválidos ou campos obrigatórios ausentes.
-        '401':
-          description: Credenciais inválidas ou conta inativa.
   /api/auth/token/refresh/:
     post:
       operationId: auth_token_refresh_create
-      description: Recebe um refresh token válido e retorna um novo access token com
-        validade de 30 minutos.
-      summary: Renova o token de acesso
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
       tags:
-      - Autenticação
+      - auth
       requestBody:
         content:
           application/json:
@@ -60,12 +57,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RenovarTokenResponse'
+                $ref: '#/components/schemas/RenovarToken'
           description: ''
-        '400':
-          description: Token de renovação não informado.
-        '401':
-          description: Token inválido ou expirado.
   /api/ensalamento/alocacoes/:
     get:
       operationId: ensalamento_alocacoes_list
@@ -112,10 +105,6 @@ paths:
                 $ref: '#/components/schemas/Alocacao'
           description: ''
         '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErroValidacao'
           description: Dados inválidos ou recursos insuficientes.
         '409':
           content:
@@ -161,7 +150,6 @@ paths:
           description: ''
     put:
       operationId: ensalamento_alocacoes_update
-      summary: Atualiza uma alocação
       parameters:
       - in: path
         name: id
@@ -185,20 +173,6 @@ paths:
       security:
       - jwtAuth: []
       responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Alocacao'
-          description: ''
-        '400':
-          description: Dados inválidos.
-        '401':
-          description: Usuário não autenticado.
-        '403':
-          description: Usuário sem permissão.
-        '404':
-          description: Alocação não encontrada.
         '409':
           content:
             application/json:
@@ -207,7 +181,6 @@ paths:
           description: A alteração gera conflito de alocação.
     patch:
       operationId: ensalamento_alocacoes_partial_update
-      summary: Atualiza parcialmente uma alocação
       parameters:
       - in: path
         name: id
@@ -230,24 +203,6 @@ paths:
       security:
       - jwtAuth: []
       responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Alocacao'
-          description: ''
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErroValidacao'
-          description: Dados inválidos.
-        '401':
-          description: Usuário não autenticado.
-        '403':
-          description: Usuário sem permissão.
-        '404':
-          description: Alocação não encontrada.
         '409':
           content:
             application/json:
@@ -299,16 +254,8 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TrocaAlocacaoResponse'
           description: Alocação atualizada e histórico registrado.
         '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErroValidacao'
           description: Dados inválidos ou motivo da troca não informado.
         '404':
           description: Alocação não encontrada.
@@ -595,14 +542,7 @@ paths:
   /api/ensalamento/historico/:
     get:
       operationId: ensalamento_historico_list
-      description: Lista o histórico de alterações das alocações.
-      summary: Consulta o histórico de alocações
-      parameters:
-      - in: query
-        name: alocacao
-        schema:
-          type: integer
-        description: Identificador da alocação.
+      description: Lista o histórico. Aceita o filtro ?alocacao=<id>.
       tags:
       - Histórico
       security:
@@ -832,17 +772,7 @@ paths:
   /api/ensalamento/painel/:
     get:
       operationId: ensalamento_painel_retrieve
-      description: Retorna as aulas de uma determinada data para exibição no painel
-        da TV. Caso nenhuma data seja informada, retorna as aulas do dia atual. Não
-        exige autenticação.
-      summary: Consulta o painel público de aulas
-      parameters:
-      - in: query
-        name: data
-        schema:
-          type: string
-          format: date
-        description: Data da consulta no formato AAAA-MM-DD.
+      description: Aulas do dia para o painel da TV. Público. Aceita ?data=AAAA-MM-DD.
       tags:
       - Painel
       security:
@@ -1072,8 +1002,6 @@ paths:
   /api/ensalamento/professores/minhas-aulas/dia/:
     get:
       operationId: ensalamento_professores_minhas_aulas_dia_list
-      description: Retorna as aulas do dia atual. Professores visualizam apenas suas
-        próprias aulas, enquanto coordenadores visualizam todas as aulas do dia.
       summary: Consulta as aulas do dia
       tags:
       - Professores
@@ -1088,16 +1016,9 @@ paths:
                 items:
                   $ref: '#/components/schemas/MinhasAulas'
           description: ''
-        '401':
-          description: Usuário não autenticado.
-        '403':
-          description: Usuário sem permissão.
   /api/ensalamento/professores/minhas-aulas/semana/:
     get:
       operationId: ensalamento_professores_minhas_aulas_semana_list
-      description: Retorna as aulas da semana atual, de segunda-feira a domingo. Professores
-        visualizam apenas suas próprias aulas, enquanto coordenadores visualizam todas
-        as aulas da semana.
       summary: Consulta as aulas da semana
       tags:
       - Professores
@@ -1112,10 +1033,6 @@ paths:
                 items:
                   $ref: '#/components/schemas/MinhasAulas'
           description: ''
-        '401':
-          description: Usuário não autenticado.
-        '403':
-          description: Usuário sem permissão.
   /api/ensalamento/recursos/:
     get:
       operationId: ensalamento_recursos_list
@@ -1882,19 +1799,6 @@ components:
       required:
       - detalhe
       - erro
-    ErroValidacao:
-      type: object
-      properties:
-        erro:
-          type: string
-        detalhe:
-          type: string
-        campos:
-          type: string
-      required:
-      - campos
-      - detalhe
-      - erro
     Historico:
       type: object
       properties:
@@ -1962,16 +1866,6 @@ components:
       required:
       - email
       - password
-    LoginTokenResponse:
-      type: object
-      properties:
-        access:
-          type: string
-        refresh:
-          type: string
-      required:
-      - access
-      - refresh
     MinhasAulas:
       type: object
       properties:
@@ -2138,9 +2032,8 @@ components:
           maxLength: 150
         matricula:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         usuario:
           type: integer
     PatchedRecurso:
@@ -2163,9 +2056,8 @@ components:
           maxLength: 100
         capacidade:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         tipo:
           type: string
           maxLength: 100
@@ -2177,14 +2069,12 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         periodo:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         data_inicio:
           type: string
           format: date
@@ -2199,9 +2089,8 @@ components:
           readOnly: true
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         semestre:
           type: integer
     PatchedUsuario:
@@ -2252,9 +2141,8 @@ components:
           maxLength: 150
         matricula:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         usuario:
           type: integer
       required:
@@ -2286,13 +2174,6 @@ components:
       required:
       - access
       - refresh
-    RenovarTokenResponse:
-      type: object
-      properties:
-        access:
-          type: string
-      required:
-      - access
     Sala:
       type: object
       properties:
@@ -2304,9 +2185,8 @@ components:
           maxLength: 100
         capacidade:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         tipo:
           type: string
           maxLength: 100
@@ -2323,14 +2203,12 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         periodo:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         data_inicio:
           type: string
           format: date
@@ -2377,16 +2255,6 @@ components:
           maxLength: 255
       required:
       - motivo
-    TrocaAlocacaoResponse:
-      type: object
-      properties:
-        alocacao:
-          $ref: '#/components/schemas/Alocacao'
-        historico:
-          $ref: '#/components/schemas/Historico'
-      required:
-      - alocacao
-      - historico
     Turma:
       type: object
       properties:
@@ -2395,9 +2263,8 @@ components:
           readOnly: true
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         semestre:
           type: integer
       required:
