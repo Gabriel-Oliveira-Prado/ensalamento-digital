@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 
 # Build paths inside the project
@@ -18,13 +19,32 @@ load_dotenv(BASE_DIR / ".env")
 
 
 # Security
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY", "django-insecure-local-development-only"
-)
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
-DEBUG = True
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY deve ser definida quando DJANGO_DEBUG estiver desativado."
+        )
+    SECRET_KEY = "django-insecure-local-development-only"
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+if not ALLOWED_HOSTS:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "Defina DJANGO_ALLOWED_HOSTS com os hosts permitidos em produção."
+        )
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 
 # Application definition
@@ -92,6 +112,29 @@ WSGI_APPLICATION = "config.wsgi.application"
 # DATABASE_ENGINE=sqlite is explicitly set, which is useful for quick tests.
 DATABASE_ENGINE = os.environ.get("DATABASE_ENGINE", "postgresql").lower()
 
+if not DEBUG:
+    if DATABASE_ENGINE not in {"postgres", "postgresql"}:
+        raise ImproperlyConfigured(
+            "Produção deve usar PostgreSQL; SQLite é permitido somente em desenvolvimento/testes."
+        )
+
+    required_database_settings = (
+        "POSTGRES_DB",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_HOST",
+    )
+    missing_database_settings = [
+        setting
+        for setting in required_database_settings
+        if not os.environ.get(setting)
+    ]
+    if missing_database_settings:
+        raise ImproperlyConfigured(
+            "Defina as variáveis de banco em produção: "
+            + ", ".join(missing_database_settings)
+        )
+
 if DATABASE_ENGINE == "sqlite":
     DATABASES = {
         "default": {
@@ -101,17 +144,23 @@ if DATABASE_ENGINE == "sqlite":
     }
 elif DATABASE_ENGINE in {"postgres", "postgresql"}:
     database_options = {}
-    postgres_sslmode = os.environ.get("POSTGRES_SSLMODE")
+    postgres_sslmode = os.environ.get("POSTGRES_SSLMODE", "")
+    if not postgres_sslmode and not DEBUG:
+        postgres_sslmode = "require"
 
     if postgres_sslmode:
         database_options["sslmode"] = postgres_sslmode
+
+    postgres_sslrootcert = os.environ.get("POSTGRES_SSLROOTCERT")
+    if postgres_sslrootcert:
+        database_options["sslrootcert"] = postgres_sslrootcert
 
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
             "NAME": os.environ.get("POSTGRES_DB", "ensalamento"),
             "USER": os.environ.get("POSTGRES_USER", "ensalamento"),
-            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "ensalamento"),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
             "HOST": os.environ.get("POSTGRES_HOST", "127.0.0.1"),
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
             "CONN_MAX_AGE": int(os.environ.get("POSTGRES_CONN_MAX_AGE", "60")),
