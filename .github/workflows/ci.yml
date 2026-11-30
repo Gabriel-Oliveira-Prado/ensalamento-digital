@@ -44,10 +44,13 @@ jobs:
           --health-retries 5
     env:
       DATABASE_ENGINE: postgresql
+      DJANGO_SECRET_KEY: ci-only-not-for-production
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       POSTGRES_DB: ensalamento
       POSTGRES_USER: ensalamento
       POSTGRES_PASSWORD: ensalamento
       POSTGRES_HOST: 127.0.0.1
+      POSTGRES_SSLMODE: disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

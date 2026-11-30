@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.test_settings")
 if "--sqlite-em-memoria" in sys.argv:
+    os.environ["DJANGO_DEBUG"] = "True"
     os.environ["DATABASE_ENGINE"] = "sqlite"
 
 from django.conf import settings
