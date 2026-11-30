@@ -227,6 +227,10 @@ REST_FRAMEWORK = {
 
 # drf-spectacular
 SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {
+        "SalaTipoEnum": "ensalamento.models.sala.Sala.Tipo",
+        "UsuarioTipoEnum": "contas.models.Usuario.TipoUsuario",
+    },
     "TITLE": "API Ensalamento Digital",
     "DESCRIPTION": (
         "API responsável pelo cadastro e ensalamento de turmas, "

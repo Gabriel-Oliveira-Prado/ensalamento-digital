@@ -492,8 +492,6 @@ function NewClassroomCard({ onClose }: { onClose: () => void }) {
 }
 
 function ClassroomTable({ classrooms }: { classrooms: ClassroomType[] }) {
-    const { data: resources } = useResources();
-
     return (
         <Table>
             <TableHeader className="bg-foreground-nassau">
@@ -518,16 +516,11 @@ function ClassroomTable({ classrooms }: { classrooms: ClassroomType[] }) {
                         <TableCell className="font-bold">{room.capacidade}</TableCell>
                         <TableCell>
                             <div className="flex flex-wrap gap-1">
-                                {room.recursos.map((r) => {
-                                    if (!resources) return;
-                                    const name = resources.find((e) => e.id === r)?.nome;
-                                    if (!name) return;
-                                    return (
-                                        <Badge className="bg-green-nassau/65 px-3" key={r}>
-                                            {name}
-                                        </Badge>
-                                    );
-                                })}
+                                {room.recursos.map((recurso) => (
+                                    <Badge className="bg-green-nassau/65 px-3" key={recurso.id}>
+                                        {recurso.nome}
+                                    </Badge>
+                                ))}
                             </div>
                         </TableCell>
                         <TableCell>

@@ -147,6 +147,11 @@ class SalaSerializer(serializers.ModelSerializer):
         return instance
 
 
+class SalaCadastroRespostaSerializer(SalaSerializer):
+    cursos = CursoSerializer(many=True, read_only=True)
+    recursos = RecursoSerializer(many=True, read_only=True)
+
+
 class DisciplinaSerializer(serializers.ModelSerializer):
     def validate_codigo(self, value):
         return value or None

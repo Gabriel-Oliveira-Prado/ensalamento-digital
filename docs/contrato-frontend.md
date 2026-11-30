@@ -43,6 +43,14 @@ Prefixo de domínio: /api/ensalamento/. Cadastros têm listagem/criação na rot
 
 Turno aceita exatamente “Manhã”, “Tarde” ou “Noite”. Horário é recorrente: 1 = segunda, 2 = terça, até 6 = sábado. Período acadêmico da turma e período 1/2 do semestre são conceitos diferentes.
 
+### Exemplo de relações expandidas no cadastro de salas
+
+Somente `GET` e `POST /api/ensalamento/salas/` retornam `recursos` como objetos
+`{id, nome}` e `cursos` como objetos `{id, nome, sigla, area}`. O POST continua
+recebendo listas de IDs nesses campos. Listas sem vínculos retornam `[]`.
+As rotas de detalhe/edição de sala e as alocações mantêm o contrato anterior.
+A tabela de salas do frontend lê diretamente `recurso.nome` da resposta.
+
 Usuários continuam em /api/usuarios/ nas rotas já existentes. Campos públicos: id, email, nome, matricula, first_name, last_name e tipo; password é somente escrita. Não enviar senha nem tipo_conta: esses são nomes de colunas internas do banco, não do JSON.
 
 ## Alocações

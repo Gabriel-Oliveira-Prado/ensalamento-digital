@@ -60,6 +60,7 @@ from .serializers import (
     CoordenadorSerializer,
     RecursoSerializer,
     SalaSerializer,
+    SalaCadastroRespostaSerializer,
     SemestreSerializer,
     TurmaSerializer,
     AlocacaoSerializer,
@@ -154,10 +155,27 @@ class RecursoDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 @extend_schema(tags=["Salas"])
+@extend_schema_view(
+    post=extend_schema(
+        request=SalaSerializer,
+        responses={201: SalaCadastroRespostaSerializer},
+    ),
+)
 class SalaListCreateView(generics.ListCreateAPIView):
-    queryset = Sala.objects.all().order_by("nome")
-    serializer_class = SalaSerializer
+    queryset = Sala.objects.prefetch_related("cursos", "recursos").order_by("nome")
+    serializer_class = SalaCadastroRespostaSerializer
     permission_classes = [PodeConsultarGerenciarSalas]
+
+    def create(self, request, *args, **kwargs):
+        entrada = SalaSerializer(data=request.data, context=self.get_serializer_context())
+        entrada.is_valid(raise_exception=True)
+        self.perform_create(entrada)
+        resposta = self.get_serializer(entrada.instance)
+        return Response(
+            resposta.data,
+            status=status.HTTP_201_CREATED,
+            headers=self.get_success_headers(resposta.data),
+        )
 
 
 @extend_schema(tags=["Salas"])

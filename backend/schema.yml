@@ -1583,7 +1583,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Sala'
+                  $ref: '#/components/schemas/SalaCadastroResposta'
           description: ''
     post:
       operationId: ensalamento_salas_create
@@ -1608,7 +1608,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Sala'
+                $ref: '#/components/schemas/SalaCadastroResposta'
           description: ''
   /api/ensalamento/salas-livres/:
     get:
@@ -2992,6 +2992,48 @@ components:
       - capacidade
       - id
       - nome
+      - tipo
+    SalaCadastroResposta:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 80
+        tipo:
+          $ref: '#/components/schemas/SalaTipoEnum'
+        bloco:
+          type: string
+          nullable: true
+          maxLength: 10
+        andar:
+          type: string
+          maxLength: 20
+        capacidade:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        ativa:
+          type: boolean
+        cursos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Curso'
+          readOnly: true
+        recursos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recurso'
+          readOnly: true
+      required:
+      - andar
+      - capacidade
+      - cursos
+      - id
+      - nome
+      - recursos
       - tipo
     SalaCurso:
       type: object
