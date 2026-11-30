@@ -1,67 +1,91 @@
 openapi: 3.0.3
 info:
   title: API Ensalamento Digital
-  version: 0.1.0
+  version: 0.2.0
   description: API responsável pelo cadastro e ensalamento de turmas, salas, recursos
-    e horários.
+    e horários. Faça login em /api/auth/token/ e cole somente o access no botão Authorize.
+    Coordenação e administração alteram o ensalamento; professores consultam suas
+    próprias alocações. O painel é público. As contas de desenvolvimento são criadas
+    pelo comando criar_usuarios_teste.
 paths:
   /api/auth/token/:
     post:
       operationId: auth_token_create
-      description: |-
-        Takes a set of user credentials and returns an access and refresh JSON web
-        token pair to prove the authentication of those credentials.
+      description: Retorna access e refresh. No botão Authorize do Swagger, cole somente
+        o access. As contas de demonstração são criadas pelo comando criar_usuarios_teste;
+        não são criadas automaticamente ao iniciar a API.
+      summary: Login por e-mail e senha
       tags:
-      - auth
+      - Autenticação
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/LoginCredenciais'
+            examples:
+              ProfessorDeDemonstração:
+                value:
+                  email: professor.demo@example.test
+                  password: IntegracaoProf@2026!
+                summary: Professor de demonstração
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/LoginCredenciais'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/LoginCredenciais'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenObtainPair'
+                $ref: '#/components/schemas/TokenPar'
           description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Credenciais inválidas ou conta inativa.
   /api/auth/token/refresh/:
     post:
       operationId: auth_token_refresh_create
-      description: |-
-        Takes a refresh type JSON web token and returns an access type JSON web
-        token if the refresh token is valid.
+      description: Envie o refresh recebido no login. A resposta contém um novo access;
+        não envie e-mail ou senha nesta rota.
+      summary: Renova o access token
       tags:
-      - auth
+      - Autenticação
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/RenovarCredenciais'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/RenovarCredenciais'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/RenovarCredenciais'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenRefresh'
+                $ref: '#/components/schemas/TokenAcesso'
           description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Refresh inválido ou expirado.
   /api/ensalamento/alocacoes/:
     get:
       operationId: ensalamento_alocacoes_list
+      description: Coordenação e administração consultam as alocações. Professores
+        consultam somente as próprias aulas.
       summary: Lista alocações
       tags:
       - Alocações
@@ -79,7 +103,8 @@ paths:
     post:
       operationId: ensalamento_alocacoes_create
       description: Cria uma alocação validando conflitos de sala, professor, turma
-        e recursos necessários.
+        e recursos necessários no mesmo semestre. Horários são semanais; sala e turma
+        podem ser nulas.
       summary: Cria uma alocação
       tags:
       - Alocações
@@ -105,7 +130,33 @@ paths:
                 $ref: '#/components/schemas/Alocacao'
           description: ''
         '400':
-          description: Dados inválidos ou conflito de ensalamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Dados inválidos ou recursos insuficientes.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroConflito'
+              examples:
+                ConflitoDeSala:
+                  value:
+                    erro: conflito_sala
+                    detalhe: A sala já está ocupada nesse horário.
+                  summary: Conflito de sala
+                ConflitoDeProfessor:
+                  value:
+                    erro: conflito_professor
+                    detalhe: O professor já possui uma aula nesse horário.
+                  summary: Conflito de professor
+                ConflitoDeTurma:
+                  value:
+                    erro: conflito_turma
+                    detalhe: A turma já possui uma aula nesse horário.
+                  summary: Conflito de turma
+          description: Conflito de sala, professor ou turma.
   /api/ensalamento/alocacoes/{id}/:
     get:
       operationId: ensalamento_alocacoes_retrieve
@@ -157,6 +208,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/Alocacao'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroConflito'
+          description: A alteração gera conflito de alocação.
     patch:
       operationId: ensalamento_alocacoes_partial_update
       parameters:
@@ -187,6 +250,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/Alocacao'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroConflito'
+          description: A alteração gera conflito de alocação.
     delete:
       operationId: ensalamento_alocacoes_destroy
       parameters:
@@ -232,11 +307,303 @@ paths:
       - jwtAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrocaResposta'
           description: Alocação atualizada e histórico registrado.
         '400':
-          description: Dados inválidos ou conflito de ensalamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Dados inválidos ou motivo da troca não informado.
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
           description: Alocação não encontrada.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroConflito'
+          description: A nova sala, horário, professor ou turma gera conflito.
+  /api/ensalamento/coordenadores/:
+    get:
+      operationId: ensalamento_coordenadores_list
+      tags:
+      - Coordenadores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Coordenador'
+          description: ''
+    post:
+      operationId: ensalamento_coordenadores_create
+      tags:
+      - Coordenadores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+  /api/ensalamento/coordenadores/{id}/:
+    get:
+      operationId: ensalamento_coordenadores_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+    put:
+      operationId: ensalamento_coordenadores_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Coordenador'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+    patch:
+      operationId: ensalamento_coordenadores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCoordenador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCoordenador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCoordenador'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coordenador'
+          description: ''
+    delete:
+      operationId: ensalamento_coordenadores_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Coordenadores
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ensalamento/cursos/:
+    get:
+      operationId: ensalamento_cursos_list
+      tags:
+      - Cursos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Curso'
+          description: ''
+    post:
+      operationId: ensalamento_cursos_create
+      tags:
+      - Cursos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Curso'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Curso'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Curso'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Curso'
+          description: ''
+  /api/ensalamento/cursos/{id}/:
+    get:
+      operationId: ensalamento_cursos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Cursos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Curso'
+          description: ''
+    put:
+      operationId: ensalamento_cursos_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Cursos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Curso'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Curso'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Curso'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Curso'
+          description: ''
+    patch:
+      operationId: ensalamento_cursos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Cursos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCurso'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCurso'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCurso'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Curso'
+          description: ''
+    delete:
+      operationId: ensalamento_cursos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Cursos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/ensalamento/disciplinas/:
     get:
       operationId: ensalamento_disciplinas_list
@@ -374,10 +741,51 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/dispositivos/:
+    post:
+      operationId: ensalamento_dispositivos_create
+      summary: Registra um dispositivo para receber notificações
+      tags:
+      - Notificações
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DispositivoRegistro'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DispositivoRegistro'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DispositivoRegistro'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispositivo'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispositivo'
+          description: ''
+        '400':
+          description: Token do dispositivo obrigatório.
   /api/ensalamento/historico/:
     get:
       operationId: ensalamento_historico_list
       description: Lista o histórico. Aceita o filtro ?alocacao=<id>.
+      parameters:
+      - in: query
+        name: alocacao
+        schema:
+          type: integer
+        description: Filtra pelo ID da alocação.
       tags:
       - Histórico
       security:
@@ -569,12 +977,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/NecessitaDe'
           description: ''
-  /api/ensalamento/necessita-de/{id}/:
+  /api/ensalamento/necessita-de/{disciplina_id}/{recurso_id}/:
     get:
       operationId: ensalamento_necessita_de_retrieve
       parameters:
       - in: path
-        name: id
+        name: disciplina_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: recurso_id
         schema:
           type: integer
         required: true
@@ -593,7 +1006,12 @@ paths:
       operationId: ensalamento_necessita_de_destroy
       parameters:
       - in: path
-        name: id
+        name: disciplina_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: recurso_id
         schema:
           type: integer
         required: true
@@ -604,10 +1022,56 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/notificacoes/:
+    get:
+      operationId: ensalamento_notificacoes_list
+      tags:
+      - ensalamento
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notificacao'
+          description: ''
+  /api/ensalamento/notificacoes/{id}/lida/:
+    patch:
+      operationId: ensalamento_notificacoes_lida_partial_update
+      summary: Marca uma notificação como lida
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Notificações
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificacaoLidaResponse'
+          description: ''
+        '404':
+          description: Notificação não encontrada.
   /api/ensalamento/painel/:
     get:
       operationId: ensalamento_painel_retrieve
       description: Aulas do dia para o painel da TV. Público. Aceita ?data=AAAA-MM-DD.
+      parameters:
+      - in: query
+        name: data
+        schema:
+          type: string
+          format: date
+        description: Dia de consulta. Se omitido, usa a data atual.
       tags:
       - Painel
       security:
@@ -620,6 +1084,10 @@ paths:
                 $ref: '#/components/schemas/Painel'
           description: ''
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroDataPainel'
           description: Data inválida. Use o formato AAAA-MM-DD.
   /api/ensalamento/possui/:
     get:
@@ -662,12 +1130,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/Possui'
           description: ''
-  /api/ensalamento/possui/{id}/:
+  /api/ensalamento/possui/{sala_id}/{recurso_id}/:
     get:
       operationId: ensalamento_possui_retrieve
       parameters:
       - in: path
-        name: id
+        name: recurso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
         schema:
           type: integer
         required: true
@@ -686,7 +1159,12 @@ paths:
       operationId: ensalamento_possui_destroy
       parameters:
       - in: path
-        name: id
+        name: recurso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
         schema:
           type: integer
         required: true
@@ -697,6 +1175,177 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/professores/:
+    get:
+      operationId: ensalamento_professores_list
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Professor'
+          description: ''
+    post:
+      operationId: ensalamento_professores_create
+      tags:
+      - Professores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Professor'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+  /api/ensalamento/professores/{id}/:
+    get:
+      operationId: ensalamento_professores_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+    put:
+      operationId: ensalamento_professores_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Professor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Professor'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+    patch:
+      operationId: ensalamento_professores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfessor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfessor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfessor'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professor'
+          description: ''
+    delete:
+      operationId: ensalamento_professores_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ensalamento/professores/minhas-aulas/dia/:
+    get:
+      operationId: ensalamento_professores_minhas_aulas_dia_list
+      summary: Consulta as aulas do dia
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MinhasAulas'
+          description: ''
+  /api/ensalamento/professores/minhas-aulas/semana/:
+    get:
+      operationId: ensalamento_professores_minhas_aulas_semana_list
+      summary: Consulta as aulas da semana
+      tags:
+      - Professores
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MinhasAulas'
+          description: ''
   /api/ensalamento/recursos/:
     get:
       operationId: ensalamento_recursos_list
@@ -834,6 +1483,92 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/sala-cursos/:
+    get:
+      operationId: ensalamento_sala_cursos_list
+      tags:
+      - Relacionamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SalaCurso'
+          description: ''
+    post:
+      operationId: ensalamento_sala_cursos_create
+      tags:
+      - Relacionamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalaCurso'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SalaCurso'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SalaCurso'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalaCurso'
+          description: ''
+  /api/ensalamento/sala-cursos/{sala_id}/{curso_id}/:
+    get:
+      operationId: ensalamento_sala_cursos_retrieve
+      parameters:
+      - in: path
+        name: curso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Relacionamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalaCurso'
+          description: ''
+    delete:
+      operationId: ensalamento_sala_cursos_destroy
+      parameters:
+      - in: path
+        name: curso_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: sala_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Relacionamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/ensalamento/salas/:
     get:
       operationId: ensalamento_salas_list
@@ -875,6 +1610,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sala'
           description: ''
+  /api/ensalamento/salas-livres/:
+    get:
+      operationId: ensalamento_salas_livres_retrieve
+      summary: Consulta salas disponíveis em determinado horário
+      parameters:
+      - in: query
+        name: capacidade_minima
+        schema:
+          type: integer
+        description: Capacidade mínima da sala.
+      - in: query
+        name: data
+        schema:
+          type: string
+          format: date
+        description: Data da consulta no formato AAAA-MM-DD.
+        required: true
+      - in: query
+        name: hora_fim
+        schema:
+          type: string
+        description: Horário final no formato HH:MM.
+        required: true
+      - in: query
+        name: hora_inicio
+        schema:
+          type: string
+        description: Horário inicial no formato HH:MM.
+        required: true
+      - in: query
+        name: tipo
+        schema:
+          type: string
+        description: Tipo da sala.
+      tags:
+      - Salas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalasLivresResponse'
+          description: ''
+        '400':
+          description: Parâmetros inválidos ou ausentes.
   /api/ensalamento/salas/{id}/:
     get:
       operationId: ensalamento_salas_retrieve
@@ -1108,6 +1890,79 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ensalamento/solicitacoes-troca/:
+    get:
+      operationId: ensalamento_solicitacoes_troca_list
+      tags:
+      - ensalamento
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SolicitacaoTroca'
+          description: ''
+    post:
+      operationId: ensalamento_solicitacoes_troca_create
+      tags:
+      - ensalamento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitacaoTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SolicitacaoTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SolicitacaoTroca'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitacaoTroca'
+          description: ''
+  /api/ensalamento/solicitacoes-troca/{id}/decisao/:
+    post:
+      operationId: ensalamento_solicitacoes_troca_decisao_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ensalamento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisaoTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisaoTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisaoTroca'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisaoTrocaResponse'
+          description: ''
   /api/ensalamento/turmas/:
     get:
       operationId: ensalamento_turmas_list
@@ -1407,26 +2262,29 @@ components:
           type: integer
         sala:
           type: integer
+          nullable: true
         turma:
           type: integer
+          nullable: true
         disciplina:
+          type: integer
+        semestre:
           type: integer
         coordenador:
           type: integer
+          nullable: true
         aviso_capacidade:
           type: string
           nullable: true
           readOnly: true
       required:
       - aviso_capacidade
-      - coordenador
       - disciplina
       - horario
       - id
       - professor
-      - sala
-      - turma
-    Disciplina:
+      - semestre
+    Coordenador:
       type: object
       properties:
         id:
@@ -1435,9 +2293,145 @@ components:
         nome:
           type: string
           maxLength: 150
+        email:
+          type: string
+          format: email
+          readOnly: true
+        usuario:
+          type: integer
       required:
+      - email
       - id
       - nome
+      - usuario
+    Curso:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 120
+        sigla:
+          type: string
+          nullable: true
+          maxLength: 15
+        area:
+          type: string
+          maxLength: 40
+      required:
+      - area
+      - id
+      - nome
+    DecisaoEnum:
+      enum:
+      - Aprovada
+      - Recusada
+      type: string
+      description: |-
+        * `Aprovada` - Aprovada
+        * `Recusada` - Recusada
+    DecisaoTroca:
+      type: object
+      properties:
+        decisao:
+          $ref: '#/components/schemas/DecisaoEnum'
+      required:
+      - decisao
+    DecisaoTrocaResponse:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        solicitacao:
+          $ref: '#/components/schemas/SolicitacaoTroca'
+      required:
+      - mensagem
+      - solicitacao
+    Disciplina:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        curso:
+          type: integer
+        nome:
+          type: string
+          maxLength: 150
+        codigo:
+          type: string
+          nullable: true
+          maxLength: 20
+        carga_horaria:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        recursos:
+          type: array
+          items:
+            type: integer
+      required:
+      - curso
+      - id
+      - nome
+    Dispositivo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        token:
+          type: string
+          maxLength: 255
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        ativo:
+          type: boolean
+      required:
+      - criado_em
+      - id
+      - token
+    DispositivoRegistro:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 255
+      required:
+      - token
+    ErroApi:
+      type: object
+      properties:
+        erro:
+          type: string
+        detalhe:
+          type: string
+        campos: {}
+      required:
+      - detalhe
+      - erro
+    ErroConflito:
+      type: object
+      properties:
+        erro:
+          type: string
+        detalhe:
+          type: string
+      required:
+      - detalhe
+      - erro
+    ErroDataPainel:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
     Historico:
       type: object
       properties:
@@ -1451,6 +2445,7 @@ components:
         motivo:
           type: string
           readOnly: true
+          nullable: true
         alocacao:
           type: integer
           readOnly: true
@@ -1458,54 +2453,166 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        usuario:
+          type: integer
+          readOnly: true
+        sala_anterior:
+          type: integer
+          readOnly: true
+          nullable: true
+        sala_nova:
+          type: integer
+          readOnly: true
+          nullable: true
         sala:
           type: string
           readOnly: true
+          nullable: true
         disciplina:
           type: string
           readOnly: true
+        dados_anteriores:
+          readOnly: true
+        dados_novos:
+          readOnly: true
+        realizado_por:
+          type: integer
+          readOnly: true
       required:
       - alocacao
+      - dados_anteriores
+      - dados_novos
       - data_alteracao
       - disciplina
       - id
       - motivo
+      - realizado_por
       - sala
+      - sala_anterior
+      - sala_nova
       - solicitacao_troca
+      - usuario
     Horario:
       type: object
       properties:
         id:
           type: integer
           readOnly: true
-        dia:
-          type: string
-          format: date
+        dia_semana:
+          type: integer
+          maximum: 6
+          minimum: 1
         hora_inicio:
           type: string
           format: time
         hora_fim:
           type: string
           format: time
+        turno:
+          $ref: '#/components/schemas/TurnoEnum'
       required:
-      - dia
+      - dia_semana
       - hora_fim
       - hora_inicio
       - id
-    NecessitaDe:
+      - turno
+    LoginCredenciais:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - email
+      - password
+    MinhasAulas:
       type: object
       properties:
         id:
           type: integer
           readOnly: true
+        professor:
+          type: string
+          readOnly: true
+        disciplina:
+          type: string
+          readOnly: true
+        sala:
+          type: string
+          readOnly: true
+          nullable: true
+        turma:
+          type: integer
+          readOnly: true
+          nullable: true
+        dia_semana:
+          type: integer
+          readOnly: true
+        semestre:
+          type: integer
+          readOnly: true
+        hora_inicio:
+          type: string
+          format: time
+          readOnly: true
+        hora_fim:
+          type: string
+          format: time
+          readOnly: true
+      required:
+      - dia_semana
+      - disciplina
+      - hora_fim
+      - hora_inicio
+      - id
+      - professor
+      - sala
+      - semestre
+      - turma
+    NecessitaDe:
+      type: object
+      properties:
         disciplina:
           type: integer
         recurso:
           type: integer
       required:
       - disciplina
-      - id
       - recurso
+    Notificacao:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        titulo:
+          type: string
+          maxLength: 150
+        mensagem:
+          type: string
+        lida:
+          type: boolean
+          readOnly: true
+        criada_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - criada_em
+      - id
+      - lida
+      - mensagem
+      - titulo
+    NotificacaoLidaResponse:
+      type: object
+      properties:
+        mensagem:
+          type: string
+      required:
+      - mensagem
     Painel:
       type: object
       properties:
@@ -1534,12 +2641,14 @@ components:
           type: string
         sala:
           type: string
+          nullable: true
         disciplina:
           type: string
         professor:
           type: string
         turma:
           type: string
+          nullable: true
         situacao:
           $ref: '#/components/schemas/SituacaoEnum'
       required:
@@ -1563,17 +2672,22 @@ components:
           type: integer
         sala:
           type: integer
+          nullable: true
         turma:
           type: integer
+          nullable: true
         disciplina:
+          type: integer
+        semestre:
           type: integer
         coordenador:
           type: integer
+          nullable: true
         aviso_capacidade:
           type: string
           nullable: true
           readOnly: true
-    PatchedDisciplina:
+    PatchedCoordenador:
       type: object
       properties:
         id:
@@ -1582,21 +2696,90 @@ components:
         nome:
           type: string
           maxLength: 150
+        email:
+          type: string
+          format: email
+          readOnly: true
+        usuario:
+          type: integer
+    PatchedCurso:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 120
+        sigla:
+          type: string
+          nullable: true
+          maxLength: 15
+        area:
+          type: string
+          maxLength: 40
+    PatchedDisciplina:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        curso:
+          type: integer
+        nome:
+          type: string
+          maxLength: 150
+        codigo:
+          type: string
+          nullable: true
+          maxLength: 20
+        carga_horaria:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        recursos:
+          type: array
+          items:
+            type: integer
     PatchedHorario:
       type: object
       properties:
         id:
           type: integer
           readOnly: true
-        dia:
-          type: string
-          format: date
+        dia_semana:
+          type: integer
+          maximum: 6
+          minimum: 1
         hora_inicio:
           type: string
           format: time
         hora_fim:
           type: string
           format: time
+        turno:
+          $ref: '#/components/schemas/TurnoEnum'
+    PatchedProfessor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        usuario:
+          type: integer
+          nullable: true
     PatchedRecurso:
       type: object
       properties:
@@ -1614,15 +2797,30 @@ components:
           readOnly: true
         nome:
           type: string
-          maxLength: 100
+          maxLength: 80
+        tipo:
+          $ref: '#/components/schemas/SalaTipoEnum'
+        bloco:
+          type: string
+          nullable: true
+          maxLength: 10
+        andar:
+          type: string
+          maxLength: 20
         capacidade:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        tipo:
-          type: string
-          maxLength: 100
+          maximum: 2147483647
+          minimum: 1
+        ativa:
+          type: boolean
+        cursos:
+          type: array
+          items:
+            type: integer
+        recursos:
+          type: array
+          items:
+            type: integer
     PatchedSemestre:
       type: object
       properties:
@@ -1631,33 +2829,44 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
+          maximum: 32767
+          minimum: -32768
         periodo:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
+          allOf:
+          - $ref: '#/components/schemas/PeriodoEnum'
+          minimum: -32768
+          maximum: 32767
         data_inicio:
           type: string
           format: date
+          nullable: true
         data_fim:
           type: string
           format: date
+          nullable: true
     PatchedTurma:
       type: object
       properties:
         id:
           type: integer
           readOnly: true
+        curso:
+          type: integer
+        periodo:
+          type: integer
+          maximum: 12
+          minimum: 1
+        turno:
+          $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        semestre:
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        grupo:
           type: integer
+          minimum: 1
+          default: 1
     PatchedUsuario:
       type: object
       properties:
@@ -1671,30 +2880,61 @@ components:
         password:
           type: string
           writeOnly: true
+        nome:
+          type: string
+          maxLength: 150
         first_name:
           type: string
-          title: Primeiro nome
-          maxLength: 150
         last_name:
           type: string
-          title: Último nome
-          maxLength: 150
+          writeOnly: true
+        matricula:
+          type: string
+          nullable: true
+          maxLength: 20
         tipo:
-          $ref: '#/components/schemas/TipoEnum'
+          $ref: '#/components/schemas/UsuarioTipoEnum'
+    PeriodoEnum:
+      enum:
+      - 1
+      - 2
+      type: integer
+      description: |-
+        * `1` - 1
+        * `2` - 2
     Possui:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         sala:
           type: integer
         recurso:
           type: integer
       required:
-      - id
       - recurso
       - sala
+    Professor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        usuario:
+          type: integer
+          nullable: true
+      required:
+      - id
+      - nome
     Recurso:
       type: object
       properties:
@@ -1707,6 +2947,14 @@ components:
       required:
       - id
       - nome
+    RenovarCredenciais:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+      required:
+      - refresh
     Sala:
       type: object
       properties:
@@ -1715,20 +2963,76 @@ components:
           readOnly: true
         nome:
           type: string
-          maxLength: 100
+          maxLength: 80
+        tipo:
+          $ref: '#/components/schemas/SalaTipoEnum'
+        bloco:
+          type: string
+          nullable: true
+          maxLength: 10
+        andar:
+          type: string
+          maxLength: 20
         capacidade:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        tipo:
-          type: string
-          maxLength: 100
+          maximum: 2147483647
+          minimum: 1
+        ativa:
+          type: boolean
+        cursos:
+          type: array
+          items:
+            type: integer
+        recursos:
+          type: array
+          items:
+            type: integer
       required:
+      - andar
       - capacidade
       - id
       - nome
       - tipo
+    SalaCurso:
+      type: object
+      properties:
+        sala:
+          type: integer
+        curso:
+          type: integer
+      required:
+      - curso
+      - sala
+    SalaTipoEnum:
+      enum:
+      - Laboratório
+      - Sala de aula
+      type: string
+      description: |-
+        * `Laboratório` - Laboratório
+        * `Sala de aula` - Sala de aula
+    SalasLivresResponse:
+      type: object
+      properties:
+        data:
+          type: string
+          format: date
+        hora_inicio:
+          type: string
+        hora_fim:
+          type: string
+        total_salas_livres:
+          type: integer
+        salas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sala'
+      required:
+      - data
+      - hora_fim
+      - hora_inicio
+      - salas
+      - total_salas_livres
     Semestre:
       type: object
       properties:
@@ -1737,24 +3041,23 @@ components:
           readOnly: true
         ano:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
+          maximum: 32767
+          minimum: -32768
         periodo:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
+          allOf:
+          - $ref: '#/components/schemas/PeriodoEnum'
+          minimum: -32768
+          maximum: 32767
         data_inicio:
           type: string
           format: date
+          nullable: true
         data_fim:
           type: string
           format: date
+          nullable: true
       required:
       - ano
-      - data_fim
-      - data_inicio
       - id
       - periodo
     SituacaoEnum:
@@ -1769,45 +3072,76 @@ components:
         * `encerrada` - encerrada
         * `em_andamento` - em_andamento
         * `proxima` - proxima
-    TipoEnum:
-      enum:
-      - PROFESSOR
-      - COORDENADOR
-      - ADMINISTRADOR
-      type: string
-      description: |-
-        * `PROFESSOR` - Professor
-        * `COORDENADOR` - Coordenador
-        * `ADMINISTRADOR` - Administrador
-    TokenObtainPair:
+    SolicitacaoTroca:
       type: object
       properties:
-        email:
-          type: string
-          writeOnly: true
-        password:
-          type: string
-          writeOnly: true
-        access:
-          type: string
+        id:
+          type: integer
           readOnly: true
-        refresh:
+        data_solicitacao:
           type: string
+          format: date
+          readOnly: true
+        alocacao_origem:
+          type: integer
+        alocacao_destino:
+          type: integer
+          nullable: true
+        professor:
+          type: integer
+          readOnly: true
+        sala_desejada:
+          type: integer
+        tipo_troca:
+          $ref: '#/components/schemas/TipoTrocaEnum'
+        motivo:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
           readOnly: true
       required:
-      - access
-      - email
-      - password
-      - refresh
-    TokenRefresh:
+      - alocacao_origem
+      - data_solicitacao
+      - id
+      - motivo
+      - professor
+      - status
+      - tipo_troca
+    StatusEnum:
+      enum:
+      - Pendente
+      - Aprovada
+      - Recusada
+      type: string
+      description: |-
+        * `Pendente` - Pendente
+        * `Aprovada` - Aprovada
+        * `Recusada` - Recusada
+    TipoTrocaEnum:
+      enum:
+      - SALA
+      - HORARIO
+      - AMBOS
+      type: string
+      description: |-
+        * `SALA` - Sala
+        * `HORARIO` - Horário
+        * `AMBOS` - Sala e Horário
+    TokenAcesso:
       type: object
       properties:
         access:
           type: string
-          readOnly: true
+      required:
+      - access
+    TokenPar:
+      type: object
+      properties:
+        access:
+          type: string
         refresh:
           type: string
-          writeOnly: true
       required:
       - access
       - refresh
@@ -1816,6 +3150,7 @@ components:
       properties:
         sala:
           type: integer
+          nullable: true
         horario:
           type: integer
         motivo:
@@ -1823,23 +3158,58 @@ components:
           maxLength: 255
       required:
       - motivo
+    TrocaResposta:
+      type: object
+      properties:
+        alocacao:
+          allOf:
+          - $ref: '#/components/schemas/Alocacao'
+          readOnly: true
+        historico:
+          allOf:
+          - $ref: '#/components/schemas/Historico'
+          readOnly: true
+      required:
+      - alocacao
+      - historico
     Turma:
       type: object
       properties:
         id:
           type: integer
           readOnly: true
+        curso:
+          type: integer
+        periodo:
+          type: integer
+          maximum: 12
+          minimum: 1
+        turno:
+          $ref: '#/components/schemas/TurnoEnum'
         qtd_aluno:
           type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        semestre:
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        grupo:
           type: integer
+          minimum: 1
+          default: 1
       required:
+      - curso
       - id
-      - qtd_aluno
-      - semestre
+      - periodo
+      - turno
+    TurnoEnum:
+      enum:
+      - Manhã
+      - Tarde
+      - Noite
+      type: string
+      description: |-
+        * `Manhã` - Manhã
+        * `Tarde` - Tarde
+        * `Noite` - Noite
     Usuario:
       type: object
       properties:
@@ -1853,20 +3223,34 @@ components:
         password:
           type: string
           writeOnly: true
+        nome:
+          type: string
+          maxLength: 150
         first_name:
           type: string
-          title: Primeiro nome
-          maxLength: 150
         last_name:
           type: string
-          title: Último nome
-          maxLength: 150
+          writeOnly: true
+        matricula:
+          type: string
+          nullable: true
+          maxLength: 20
         tipo:
-          $ref: '#/components/schemas/TipoEnum'
+          $ref: '#/components/schemas/UsuarioTipoEnum'
       required:
       - email
       - id
       - tipo
+    UsuarioTipoEnum:
+      enum:
+      - PROFESSOR
+      - COORDENADOR
+      - ADMINISTRADOR
+      type: string
+      description: |-
+        * `PROFESSOR` - Professor
+        * `COORDENADOR` - Coordenador
+        * `ADMINISTRADOR` - Administrador
   securitySchemes:
     jwtAuth:
       type: http

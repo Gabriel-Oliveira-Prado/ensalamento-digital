@@ -28,8 +28,29 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ensalamento
+          POSTGRES_USER: ensalamento
+          POSTGRES_PASSWORD: ensalamento
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
-      DATABASE_ENGINE: sqlite
+      DATABASE_ENGINE: postgresql
+      DJANGO_SECRET_KEY: ci-only-not-for-production
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      POSTGRES_DB: ensalamento
+      POSTGRES_USER: ensalamento
+      POSTGRES_PASSWORD: ensalamento
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_SSLMODE: disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -41,5 +62,13 @@ jobs:
         working-directory: backend
       - run: python manage.py check
         working-directory: backend      
-      - run: python manage.py test
+      - run: python manage.py makemigrations --check --dry-run
+        working-directory: backend
+      - run: python scripts/validar_upgrade.py
+        working-directory: backend
+      - run: python manage.py test --settings=config.test_settings
+        working-directory: backend
+      - run: python manage.py spectacular --validate --fail-on-warn --file schema.yml
+        working-directory: backend
+      - run: git diff --exit-code -- schema.yml
         working-directory: backend

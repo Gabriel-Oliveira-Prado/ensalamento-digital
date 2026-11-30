@@ -1,4 +1,11 @@
+from rest_framework.exceptions import (
+    NotAuthenticated,
+    NotFound,
+    ValidationError,
+)
+from rest_framework.test import APIRequestFactory
 
+from config.exceptions import custom_exception_handler
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -80,7 +87,39 @@ class AutenticacaoTestes(TestCase):
             format="json"
         )
 
-        self.assertEqual(resposta.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+        self.assertEqual(
+            resposta.data["erro"],
+            "credenciais_invalidas"
+        )
+
+        self.assertEqual(
+            resposta.data["detalhe"],
+            "E-mail ou senha inválidos."
+        )
+
+    def test_renovacao_com_token_invalido(self):
+        resposta = self.client.post(
+            "/api/auth/token/refresh/",
+            {"refresh": "token-invalido"},
+            format="json"
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+        self.assertEqual(
+            resposta.data["erro"],
+            "token_invalido"
+        )
+
+        self.assertIn("detalhe", resposta.data)
 
     def test_renovacao_do_token(self):
         resposta_login = self.client.post(
@@ -224,3 +263,91 @@ class AutenticacaoTestes(TestCase):
         resposta = self.client.delete(f"/api/usuarios/{self.admin.id}/excluir/")
         self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(Usuario.objects.filter(id=self.admin.id).exists())
+
+
+class TratamentoErrosTests(TestCase):
+
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.request = self.factory.get("/api/teste/")
+
+        self.context = {
+            "request": self.request,
+            "view": None,
+        }
+
+    def test_erro_de_autenticacao_padronizado(self):
+        resposta = custom_exception_handler(
+            NotAuthenticated(),
+            self.context,
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+        self.assertEqual(
+            resposta.data["erro"],
+            "autenticacao_necessaria",
+        )
+
+        self.assertIn("detalhe", resposta.data)
+
+    def test_recurso_nao_encontrado_padronizado(self):
+        resposta = custom_exception_handler(
+            NotFound(),
+            self.context,
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        self.assertEqual(
+            resposta.data["erro"],
+            "recurso_nao_encontrado",
+        )
+
+    def test_erros_de_campos_sao_preservados(self):
+        resposta = custom_exception_handler(
+            ValidationError({
+                "email": ["Informe um e-mail válido."],
+                "password": ["A senha é obrigatória."],
+            }),
+            self.context,
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+        self.assertEqual(
+            resposta.data["erro"],
+            "dados_invalidos",
+        )
+
+        self.assertIn("campos", resposta.data)
+        self.assertIn("email", resposta.data["campos"])
+        self.assertIn("password", resposta.data["campos"])
+
+    def test_erro_de_negocio_e_preservado(self):
+        resposta = custom_exception_handler(
+            ValidationError({
+                "erro": "conflito_sala",
+                "detalhe": "A sala já está ocupada.",
+            }),
+            self.context,
+        )
+
+        self.assertEqual(
+            resposta.data["erro"],
+            "conflito_sala",
+        )
+
+        self.assertEqual(
+            str(resposta.data["detalhe"]),
+            "A sala já está ocupada.",
+        )

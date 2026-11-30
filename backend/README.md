@@ -13,58 +13,75 @@ API REST em Django responsável pelos cadastros, autenticação e regras de ensa
 No PowerShell, entre na pasta `backend` e crie o ambiente virtual:
 
 ```powershell
-cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-## Banco PostgreSQL
+## PostgreSQL no Azure
 
-Crie o usuário e o banco usando o `psql` ou outra ferramenta de administração:
+O ambiente de desenvolvimento da equipe usa o Azure Database for PostgreSQL Flexible Server `psql-ensalamento-infra1` e o banco `ensalamento_dev`. O `.env.example` já contém esses valores não secretos como referência. Confirme com a Infra o usuário autorizado e obtenha a senha por um canal seguro; não compartilhe credenciais nem as adicione ao Git.
 
-```sql
-CREATE USER ensalamento WITH PASSWORD 'ensalamento';
-CREATE DATABASE ensalamento OWNER ensalamento;
-```
+Edite o `.env` criado na instalação e preencha `POSTGRES_USER` e `POSTGRES_PASSWORD` com as credenciais fornecidas pela Infra. Mantenha `POSTGRES_DB=ensalamento_dev`, o hostname do servidor, a porta `5432` e `POSTGRES_SSLMODE=require`. O `.env` é ignorado pelo Git; não o substitua se já tiver credenciais configuradas.
 
-O PostgreSQL é o banco padrão. Configure as variáveis no PowerShell antes de iniciar o Django:
+Gere uma chave Django local e coloque o resultado em `DJANGO_SECRET_KEY` no `.env`:
 
 ```powershell
-$env:DJANGO_SECRET_KEY="uma-chave-local-segura"
-$env:DATABASE_ENGINE="postgresql"
-$env:POSTGRES_DB="ensalamento"
-$env:POSTGRES_USER="ensalamento"
-$env:POSTGRES_PASSWORD="ensalamento"
-$env:POSTGRES_HOST="127.0.0.1"
-$env:POSTGRES_PORT="5432"
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
-O arquivo `.env.example` lista todas as variáveis aceitas. Ele é apenas uma referência: configure as variáveis no terminal, na IDE ou no serviço de hospedagem.
+O projeto carrega `backend/.env`; variáveis já definidas no ambiente do PowerShell têm precedência. O exemplo usa `DJANGO_DEBUG=True` para desenvolvimento local. Não use essa configuração ao publicar a aplicação.
 
-| Variável | Padrão | Uso |
-| --- | --- | --- |
-| `DATABASE_ENGINE` | `postgresql` | Use `postgresql` no projeto e `sqlite` somente em testes rápidos |
-| `POSTGRES_DB` | `ensalamento` | Nome do banco |
-| `POSTGRES_USER` | `ensalamento` | Usuário do banco |
-| `POSTGRES_PASSWORD` | `ensalamento` | Senha do banco |
-| `POSTGRES_HOST` | `127.0.0.1` | Servidor do PostgreSQL |
-| `POSTGRES_PORT` | `5432` | Porta do PostgreSQL |
-| `POSTGRES_CONN_MAX_AGE` | `60` | Tempo de reutilização das conexões em segundos |
-| `POSTGRES_SSLMODE` | vazio | Use `require` quando a hospedagem exigir SSL |
-| `DJANGO_SECRET_KEY` | chave insegura local | Chave do Django; deve ser definida fora do código em produção |
-
-## Preparação do projeto
-
-Com o PostgreSQL em execução e as variáveis configuradas:
+Antes de conectar, o computador precisa estar na rede autorizada pela Infra. Com acesso público, a regra de firewall do servidor deve permitir o IP de saída da sua rede; com acesso privado, conecte-se à rede/VPN indicada pela Infra. O teste abaixo verifica a porta:
 
 ```powershell
+$dbHost = "psql-ensalamento-infra1.postgres.database.azure.com"
+Test-NetConnection -ComputerName $dbHost -Port 5432
+```
+
+`TcpTestSucceeded` deve ser `True`. Em seguida, valide as configurações Django e a conexão autenticada:
+
+```powershell
+python manage.py check
+python manage.py shell -c "from django.db import connection; connection.ensure_connection(); c = connection.cursor(); c.execute('SELECT current_database(), current_user'); print(c.fetchone()); c.close()"
+```
+
+A consulta deve retornar `ensalamento_dev` como banco. Antes de aplicar migrations, confirme com a Infra que o banco é o destino correto e se já contém tabelas ou dados. Em uma base vazia, confira e aplique o plano:
+
+```powershell
+python manage.py migrate --plan
 python manage.py migrate
+```
+
+Se a base já tiver dados ou estrutura criada fora do Django, não aplique migrations antes de revisar [MIGRATIONS.md](MIGRATIONS.md). Não execute `database/01_schema.sql` em uma base em uso: ele recria tabelas.
+
+Depois das migrations, crie seu usuário individual para o Django Admin e inicie a API:
+
+```powershell
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-A API ficará disponível em `http://127.0.0.1:8000/`.
+Acesse o painel em `http://127.0.0.1:8000/admin/`. Não compartilhe a conta ou senha do superusuário.
+
+| Variável | Valor de desenvolvimento no `.env.example` | Uso |
+| --- | --- | --- |
+| `DJANGO_DEBUG` | `True` | Ativa o modo de desenvolvimento local; deve ser `False` ao publicar |
+| `DJANGO_SECRET_KEY` | vazio | Gere uma chave local; não a compartilhe nem a versione |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hosts permitidos pelo Django |
+| `DATABASE_ENGINE` | `postgresql` | Banco PostgreSQL; SQLite é usado somente para testes rápidos |
+| `POSTGRES_DB` | `ensalamento_dev` | Banco de desenvolvimento da equipe |
+| `POSTGRES_USER` | `ensalamento_admin` | Substitua se a Infra fornecer outro usuário |
+| `POSTGRES_PASSWORD` | vazio | Senha fornecida pela Infra; nunca a versione |
+| `POSTGRES_HOST` | `psql-ensalamento-infra1.postgres.database.azure.com` | FQDN do Flexible Server |
+| `POSTGRES_PORT` | `5432` | Porta PostgreSQL |
+| `POSTGRES_CONN_MAX_AGE` | `60` | Tempo de reutilização das conexões em segundos |
+| `POSTGRES_SSLMODE` | `require` | Exige TLS no Azure |
+| `POSTGRES_SSLROOTCERT` | vazio | Opcional; caminho do certificado raiz para `verify-full` |
+| `FIREBASE_CREDENTIALS_PATH` | vazio | Caminho local das credenciais do Firebase, se usadas |
+
+Com as migrations aplicadas e o servidor iniciado, a API fica disponível em `http://127.0.0.1:8000/`.
 
 ## Documentação da API
 
@@ -77,26 +94,63 @@ O projeto disponibiliza três recursos:
 - `/api/docs/` — documentação interativa utilizando Swagger UI.
 - `/api/redoc/` — documentação utilizando ReDoc.
 
+No Swagger, faça login em `/api/auth/token/`, copie `access`, clique em **Authorize** e cole somente o token (sem escrever Bearer). A renovação usa `/api/auth/token/refresh/` com `{"refresh":"..."}`. O painel é público; as rotas de cadastro exigem JWT e autorização por perfil.
+
+Os schemas de login/renovação, respostas de atualização e troca, campos opcionais e filtros de painel/histórico são gerados a partir do contrato atual. A CI valida o schema e detecta alterações não regeneradas no `schema.yml`.
+
 ### Gerar e validar o schema
 
 Para gerar a documentação em formato YAML e validar sua estrutura,
 execute na pasta `backend`:
 
 ```powershell
-python manage.py spectacular --validate --file schema.yml
+python manage.py spectacular --validate --fail-on-warn --file schema.yml
+```
 
+## Usuários de teste para integração
+
+Após aplicar as migrations no banco de desenvolvimento/homologação configurado, execute:
+
+```powershell
+python manage.py criar_usuarios_teste
+```
+
+| Perfil | E-mail padrão | Senha inicial de desenvolvimento |
+| --- | --- | --- |
+| Professor | professor.demo@example.test | IntegracaoProf@2026! |
+| Coordenação | coordenacao.demo@example.test | IntegracaoCoord@2026! |
+
+São contas fictícias de integração, sem acesso de staff ou superusuário. O comando cria o usuário e seu model Professor/Coordenador. Pode ser repetido: preserva vínculos e senhas existentes. Para redefinir explicitamente as senhas de teste, use `python manage.py criar_usuarios_teste --redefinir-senhas`.
+
+Para um professor que já tem aulas, informe seu ID: `python manage.py criar_usuarios_teste --professor-id 12`. O comando recusa substituir o usuário de outro professor. O ID de usuário mostrado na saída é o que o frontend envia em `alocacao.coordenador`; ele pode ser diferente do ID do perfil Coordenador.
+
+Em um banco de domínio vazio, `python manage.py carregar_demo` cria os dados e as duas contas automaticamente. O professor de teste fica com três das seis aulas, permitindo verificar que ele não consulta as aulas do outro professor. A demonstração corresponde ao semestre 2026.2, com aulas às segundas, quartas e sextas; a consulta semanal pode ficar vazia fora desse semestre. Para o painel, um exemplo é `/api/ensalamento/painel/?data=2026-11-30`.
+
+Para um ambiente compartilhado, os responsáveis podem definir e-mails e senhas próprios nas variáveis `TEST_PROFESSOR_EMAIL`, `TEST_PROFESSOR_PASSWORD`, `TEST_COORDENADOR_EMAIL` e `TEST_COORDENADOR_PASSWORD` antes de executar o comando. Senhas não são exibidas na saída. As contas não são criadas ao iniciar o servidor nem por migrations. A execução local não cria usuários automaticamente no banco da Azure: o responsável pelo ambiente precisa executar o comando lá.
+
+Exemplo de login local, depois de iniciar a API:
+
+```powershell
+$body = @{ email = "professor.demo@example.test"; password = "IntegracaoProf@2026!" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/auth/token/" -ContentType "application/json" -Body $body
+```
 
 ## Testes
 
-Para executar rapidamente a suíte com um banco SQLite temporário:
+Para executar a suíte sem criar/remover um banco de teste no Azure, use SQLite temporário:
 
 ```powershell
+$env:DJANGO_DEBUG="True"
 $env:DATABASE_ENGINE="sqlite"
 python manage.py check
-python manage.py test
+python manage.py test --settings=config.test_settings
 ```
 
-Para validar a integração com PostgreSQL, mantenha `DATABASE_ENGINE=postgresql`, configure o banco de teste e execute o mesmo comando de testes.
+Essas variáveis valem para o terminal atual e prevalecem sobre `.env`. Feche-o e abra um terminal novo para voltar à configuração de PostgreSQL do `.env`.
+
+Ao executar `python manage.py test` com PostgreSQL, Django cria e apaga um banco temporário chamado `test_ensalamento_dev`. Isso requer permissão para criar bancos, pode demorar ao usar um servidor remoto e apaga qualquer banco temporário com esse nome que já exista. Não execute a suíte contra o banco principal nem confirme a remoção sem verificar com a Infra que o banco `test_ensalamento_dev` é descartável. A CI já executa os testes em PostgreSQL; SQLite pula os testes de exclusão/concorrência e não substitui essa validação.
+
+Veja [MIGRATIONS.md](MIGRATIONS.md) para atualizar bancos existentes, preparar dados legados, entender as diferenças intencionais em relação ao SQL e carregar uma demonstração com `python manage.py carregar_demo`. O [contrato do frontend](../docs/contrato-frontend.md) descreve os novos campos e as rotas.
 
 ## Rotas principais
 
@@ -121,6 +175,21 @@ Para validar a integração com PostgreSQL, mantenha `DATABASE_ENGINE=postgresql
 python manage.py makemigrations
 python manage.py migrate
 python manage.py check
-python manage.py test
+python manage.py showmigrations
 python manage.py spectacular --file openapi.yml --validate
 ```
+
+## Sprint 4 — fluxo de solicitação de troca
+
+Endpoints (com prefixo `/api/ensalamento/`):
+
+- `GET /solicitacoes-troca/`: lista solicitações do professor autenticado; coordenação e administração visualizam todas.
+- `POST /solicitacoes-troca/`: professor cria solicitação. Campos: `alocacao_origem`, `alocacao_destino`, `tipo_troca` (`SALA`, `HORARIO` ou `AMBOS`) e `motivo`.
+- `POST /solicitacoes-troca/{id}/decisao/`: coordenação ou administração envia `{"decisao":"APROVADA"}` ou `{"decisao":"RECUSADA"}`. Uma solicitação só pode ser decidida uma vez.
+- `GET /historico/`: inclui os campos `dados_anteriores`, `dados_novos` e `realizado_por`, além dos dados já existentes. Continua aceitando `?alocacao=<id>`.
+
+A aprovação valida conflitos de sala, professor e turma e os recursos exigidos pela disciplina. A alteração das alocações, os registros de histórico e a decisão são feitos na mesma transação. A recusa não altera as alocações nem cria histórico de mudança.
+
+As migrations reconciliam o histórico Django com o schema existente sem recriar tabelas nem apagar dados. Antes de migrar uma base legada que não tenha o schema de `database/01_schema.sql`, verifique e preencha valores obrigatórios sem origem conhecida; a migration interrompe a execução se encontrar registros incompletos. Nunca execute `database/01_schema.sql` em uma base com dados, pois o script de desenvolvimento recria as tabelas.
+
+Após validar a configuração do banco, execute `python manage.py migrate`, depois `python manage.py test ensalamento.test_sprint4` e `python manage.py test`. Para validar os guards concorrentes, a suíte PostgreSQL também inclui `ensalamento.test_postgresql_constraints`. Para atualizar o Swagger: `python manage.py spectacular --validate --file schema.yml`.

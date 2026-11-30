@@ -2,12 +2,13 @@
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+from ensalamento.migration_operations import SchemaAwareOperation
 
 
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ensalamento', '0001_initial'),
+        ('ensalamento', '0002_disciplina_ck_disciplina_carga_horaria_positiva'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -189,3 +190,5 @@ class Migration(migrations.Migration):
             ),
         ),
     ]
+
+    operations = [SchemaAwareOperation(operation) for operation in operations]
