@@ -60,10 +60,10 @@ export const router = createBrowserRouter([
                 ],
             },
 
-            // fallback
+            // Página inicial da aplicação
             {
                 path: "/",
-                element: <Navigate to={"/painel"} replace />,
+                element: <Navigate to={"/admin/auth"} replace />,
             },
         ],
     },
