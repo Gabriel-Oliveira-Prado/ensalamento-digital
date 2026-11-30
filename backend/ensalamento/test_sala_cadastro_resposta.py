@@ -81,11 +81,10 @@ class SalaCadastroRespostaTests(TestCase):
         self.assertEqual(response.data["cursos"], [])
         self.assertEqual(response.data["recursos"], [])
 
-    def test_endpoint_de_detalhe_mantem_ids(self):
+    def test_endpoint_de_detalhe_retorna_o_mesmo_contrato_da_listagem(self):
         response = self.client.get(f"/api/ensalamento/salas/{self.sala.pk}/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["cursos"], [self.curso.pk])
-        self.assertEqual(response.data["recursos"], [self.recurso.pk])
+        self.assert_relacoes_expandidas(response.data)
 
     def test_swagger_diferencia_entrada_por_ids_e_resposta_por_objetos(self):
         schema = SchemaGenerator().get_schema(request=None, public=True)

@@ -60,7 +60,6 @@ from .serializers import (
     CoordenadorSerializer,
     RecursoSerializer,
     SalaSerializer,
-    SalaCadastroRespostaSerializer,
     SemestreSerializer,
     TurmaSerializer,
     AlocacaoSerializer,
@@ -80,6 +79,7 @@ from .serializers import (
 )
 
 from .services.firebase import enviar_notificacao_push
+from .querysets import com_relacoes_alocacao
 
 
 def semestre_na_data(dia):
@@ -155,32 +155,15 @@ class RecursoDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 @extend_schema(tags=["Salas"])
-@extend_schema_view(
-    post=extend_schema(
-        request=SalaSerializer,
-        responses={201: SalaCadastroRespostaSerializer},
-    ),
-)
 class SalaListCreateView(generics.ListCreateAPIView):
     queryset = Sala.objects.prefetch_related("cursos", "recursos").order_by("nome")
-    serializer_class = SalaCadastroRespostaSerializer
+    serializer_class = SalaSerializer
     permission_classes = [PodeConsultarGerenciarSalas]
-
-    def create(self, request, *args, **kwargs):
-        entrada = SalaSerializer(data=request.data, context=self.get_serializer_context())
-        entrada.is_valid(raise_exception=True)
-        self.perform_create(entrada)
-        resposta = self.get_serializer(entrada.instance)
-        return Response(
-            resposta.data,
-            status=status.HTTP_201_CREATED,
-            headers=self.get_success_headers(resposta.data),
-        )
 
 
 @extend_schema(tags=["Salas"])
 class SalaDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Sala.objects.all()
+    queryset = Sala.objects.prefetch_related("cursos", "recursos")
     serializer_class = SalaSerializer
     permission_classes = [PodeConsultarGerenciarSalas]
 
@@ -192,14 +175,18 @@ class SalaDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["Disciplinas"])
 class DisciplinaListCreateView(generics.ListCreateAPIView):
-    queryset = Disciplina.objects.all().order_by("nome")
+    queryset = (
+        Disciplina.objects.select_related("curso")
+        .prefetch_related("recursos")
+        .order_by("nome")
+    )
     serializer_class = DisciplinaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
 
 @extend_schema(tags=["Disciplinas"])
 class DisciplinaDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Disciplina.objects.all()
+    queryset = Disciplina.objects.select_related("curso").prefetch_related("recursos")
     serializer_class = DisciplinaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
@@ -398,15 +385,7 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = Alocacao.objects.select_related(
-            "horario",
-            "professor",
-            "sala",
-            "turma",
-            "disciplina",
-            "semestre",
-            "coordenador",
-        )
+        queryset = com_relacoes_alocacao(Alocacao.objects.all())
         if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
             queryset = queryset.filter(professor__usuario=self.request.user)
         return queryset
@@ -444,15 +423,7 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = Alocacao.objects.select_related(
-            "horario",
-            "professor",
-            "sala",
-            "turma",
-            "disciplina",
-            "semestre",
-            "coordenador",
-        )
+        queryset = com_relacoes_alocacao(Alocacao.objects.all())
         if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
             queryset = queryset.filter(professor__usuario=self.request.user)
         return queryset
@@ -605,14 +576,15 @@ class HistoricoListView(generics.ListAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = Historico.objects.select_related(
-            "alocacao__sala",
-            "alocacao__disciplina",
-            "solicitacao_troca",
-        ).order_by(
-            "-data_alteracao",
-            "-id",
-        )
+        queryset = com_relacoes_alocacao(
+            Historico.objects.select_related(
+                "realizado_por", "sala_anterior", "sala_nova", "solicitacao_troca",
+            ),
+            "alocacao",
+        ).order_by("-data_alteracao", "-id")
+
+        if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
+            queryset = queryset.filter(alocacao__professor__usuario=self.request.user)
 
         alocacao_id = self.request.query_params.get("alocacao")
 
@@ -845,7 +817,7 @@ class SalasLivresView(APIView):
             .values_list("sala_id", flat=True)
         )
 
-        salas_livres = Sala.objects.exclude(
+        salas_livres = Sala.objects.prefetch_related("cursos", "recursos").exclude(
             id__in=salas_ocupadas
         ).order_by("nome")
 

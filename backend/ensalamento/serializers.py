@@ -3,6 +3,9 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 
 from config.exceptions import ConflitoEnsalamento
+from contas.models import Usuario
+
+from .fields import RelacionamentoObjetoField
 
 from .models import (
     Alocacao,
@@ -72,12 +75,14 @@ class CursoSerializer(serializers.ModelSerializer):
 
 
 class SalaSerializer(serializers.ModelSerializer):
-    cursos = serializers.PrimaryKeyRelatedField(
+    cursos = RelacionamentoObjetoField(
+        CursoSerializer,
         queryset=Curso.objects.all(),
         many=True,
         required=False,
     )
-    recursos = serializers.PrimaryKeyRelatedField(
+    recursos = RelacionamentoObjetoField(
+        RecursoSerializer,
         queryset=Recurso.objects.all(),
         many=True,
         required=False,
@@ -147,12 +152,9 @@ class SalaSerializer(serializers.ModelSerializer):
         return instance
 
 
-class SalaCadastroRespostaSerializer(SalaSerializer):
-    cursos = CursoSerializer(many=True, read_only=True)
-    recursos = RecursoSerializer(many=True, read_only=True)
-
-
 class DisciplinaSerializer(serializers.ModelSerializer):
+    curso = RelacionamentoObjetoField(CursoSerializer, queryset=Curso.objects.all())
+
     def validate_codigo(self, value):
         return value or None
 
@@ -163,7 +165,8 @@ class DisciplinaSerializer(serializers.ModelSerializer):
             )
         return value
 
-    recursos = serializers.PrimaryKeyRelatedField(
+    recursos = RelacionamentoObjetoField(
+        RecursoSerializer,
         queryset=Recurso.objects.all(),
         many=True,
         required=False,
@@ -236,6 +239,7 @@ class SemestreSerializer(serializers.ModelSerializer):
 
 
 class TurmaSerializer(serializers.ModelSerializer):
+    curso = RelacionamentoObjetoField(CursoSerializer, queryset=Curso.objects.all())
     periodo = serializers.IntegerField(min_value=1, max_value=12)
     grupo = serializers.IntegerField(min_value=1, required=False, default=1)
 
@@ -396,7 +400,48 @@ class CoordenadorSerializer(serializers.Serializer):
         return instance
 
 
+class UsuarioResumoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Usuario
+        fields = ["id", "nome", "email"]
+        read_only_fields = fields
+
+
+class ProfessorResumoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Professor
+        fields = ["id", "nome", "email"]
+        read_only_fields = fields
+
+
+class SalaResumoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Sala
+        fields = ["id", "nome", "tipo", "bloco", "andar", "capacidade", "ativa"]
+        read_only_fields = fields
+
+
 class AlocacaoSerializer(serializers.ModelSerializer):
+    horario = RelacionamentoObjetoField(HorarioSerializer, queryset=Horario.objects.all())
+    professor = RelacionamentoObjetoField(
+        ProfessorResumoSerializer, queryset=Professor.objects.all()
+    )
+    sala = RelacionamentoObjetoField(
+        SalaSerializer, queryset=Sala.objects.all(), required=False, allow_null=True
+    )
+    turma = RelacionamentoObjetoField(
+        TurmaSerializer, queryset=Turma.objects.all(), required=False, allow_null=True
+    )
+    disciplina = RelacionamentoObjetoField(
+        DisciplinaSerializer, queryset=Disciplina.objects.all()
+    )
+    semestre = RelacionamentoObjetoField(SemestreSerializer, queryset=Semestre.objects.all())
+    coordenador = RelacionamentoObjetoField(
+        UsuarioResumoSerializer,
+        queryset=Usuario.objects.filter(tipo=Usuario.TipoUsuario.COORDENADOR),
+        required=False,
+        allow_null=True,
+    )
     aviso_capacidade = serializers.SerializerMethodField()
 
     class Meta:
@@ -623,7 +668,16 @@ class TrocaAlocacaoSerializer(serializers.Serializer):
 
 
 class HistoricoSerializer(serializers.ModelSerializer):
-    usuario = serializers.PrimaryKeyRelatedField(
+    alocacao = RelacionamentoObjetoField(AlocacaoSerializer, read_only=True)
+    realizado_por = RelacionamentoObjetoField(UsuarioResumoSerializer, read_only=True)
+    sala_anterior = RelacionamentoObjetoField(
+        SalaResumoSerializer, read_only=True, allow_null=True
+    )
+    sala_nova = RelacionamentoObjetoField(
+        SalaResumoSerializer, read_only=True, allow_null=True
+    )
+    usuario = RelacionamentoObjetoField(
+        UsuarioResumoSerializer,
         source="realizado_por",
         read_only=True,
     )

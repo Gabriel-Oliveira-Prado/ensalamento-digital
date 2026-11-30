@@ -1,6 +1,9 @@
 # Integração do frontend após a atualização do banco
 
-Contrato preparado na branch codex/alinhar-migrations-schema em 29/11/2026. Estes endpoints novos só estarão disponíveis no ambiente compartilhado após o merge e a publicação conjunta do backend e das migrations. Não foram feitas alterações no frontend nesta branch.
+Contrato de integração das telas com a API. Mudanças de formato só ficam
+disponíveis no ambiente compartilhado após o merge e a publicação. Confira o
+Swagger do ambiente utilizado; os exemplos em desenvolvimento podem estar
+mais recentes que a versão publicada.
 
 ## Checklist para a equipe do frontend
 
@@ -30,8 +33,8 @@ Prefixo de domínio: /api/ensalamento/. Cadastros têm listagem/criação na rot
 | --- | --- | --- |
 | Curso | cursos/ | nome obrigatório e único, sigla opcional e única, area obrigatória |
 | Sala | salas/ | nome obrigatório e único, capacidade > 0, tipo (“Sala de aula” ou “Laboratório”), andar obrigatório, bloco opcional, ativa booleano |
-| Disciplina | disciplinas/ | nome, curso (ID) obrigatórios; codigo único e carga_horaria > 0 opcionais |
-| Turma | turmas/ | curso (ID), periodo acadêmico 1–12, turno, grupo >= 1 (padrão 1), qtd_aluno opcional. O conjunto curso/periodo/turno/grupo é único |
+| Disciplina | disciplinas/ | nome, curso (ID na entrada, objeto na resposta) obrigatórios; codigo único e carga_horaria > 0 opcionais |
+| Turma | turmas/ | curso (ID na entrada, objeto na resposta), periodo acadêmico 1–12, turno, grupo >= 1 (padrão 1), qtd_aluno opcional. O conjunto curso/periodo/turno/grupo é único |
 | Semestre letivo | semestres/ | ano, periodo 1 ou 2; data_inicio e data_fim opcionais; ano/periodo únicos |
 | Horário | horarios/ | dia_semana 1–6, hora_inicio, hora_fim e turno; fim maior que início |
 | Professor | professores/ | nome, email opcional e único, usuario (ID) opcional; quando vinculado, usuário deve ter tipo PROFESSOR |
@@ -43,13 +46,49 @@ Prefixo de domínio: /api/ensalamento/. Cadastros têm listagem/criação na rot
 
 Turno aceita exatamente “Manhã”, “Tarde” ou “Noite”. Horário é recorrente: 1 = segunda, 2 = terça, até 6 = sábado. Período acadêmico da turma e período 1/2 do semestre são conceitos diferentes.
 
-### Exemplo de relações expandidas no cadastro de salas
+### Relações expandidas para as telas
 
-Somente `GET` e `POST /api/ensalamento/salas/` retornam `recursos` como objetos
-`{id, nome}` e `cursos` como objetos `{id, nome, sigla, area}`. O POST continua
-recebendo listas de IDs nesses campos. Listas sem vínculos retornam `[]`.
-As rotas de detalhe/edição de sala e as alocações mantêm o contrato anterior.
-A tabela de salas do frontend lê diretamente `recurso.nome` da resposta.
+Os endpoints abaixo recebem IDs nos corpos de POST/PUT/PATCH e retornam objetos
+nos relacionamentos indicados. Listagem, detalhe e respostas de escrita usam o
+mesmo formato. Relações opcionais sem vínculo continuam sendo `null`; coleções
+sem vínculos continuam sendo `[]`. Não envie o objeto recebido de volta no lugar
+de um ID: em uma edição, envie por exemplo `curso: turma.curso.id`.
+
+| Endpoint | Relacionamentos expandidos na resposta | Tela atendida |
+| --- | --- | --- |
+| `/salas/` e `/salas/{id}/` | `cursos: [{id, nome, sigla, area}]`, `recursos: [{id, nome}]` | Cadastro de salas |
+| `/salas-livres/` | Objetos de sala com `cursos` e `recursos`, mantendo o envelope de horários e total | Seleção de sala para alocação/troca |
+| `/disciplinas/` e `/disciplinas/{id}/` | `curso`, `recursos` | Cadastro de disciplinas e alocação |
+| `/turmas/` e `/turmas/{id}/` | `curso` | Cadastro de turmas e alocação |
+| `/alocacoes/` e `/alocacoes/{id}/` | `horario`, `professor`, `sala`, `turma`, `disciplina`, `semestre`, `coordenador` | Grade e formulário de alocação |
+| `/alocacoes/{id}/trocar/` | `alocacao` e relações do `historico` | Troca administrativa |
+| `/solicitacoes-troca/` e `/solicitacoes-troca/{id}/decisao/` | `alocacao_origem`, `alocacao_destino`, `professor`, `sala_desejada` | Solicitação e aprovação de troca |
+| `/historico/` | `alocacao`, `usuario`, `realizado_por`, `sala_anterior`, `sala_nova` | Histórico de alterações |
+
+Professor e autor/coordenador são resumos `{id, nome, email}`. Nenhuma dessas
+respostas inclui senhas, hashes, tokens ou os relacionamentos inversos. A sala
+de uma alocação inclui os recursos e cursos; a turma e a disciplina incluem o
+curso. O horário continua semanal (`dia_semana`, `hora_inicio`, `hora_fim`,
+`turno`), e o semestre continua com `ano`, `periodo` e as datas do model.
+
+O histórico mantém os campos textuais `sala` e `disciplina`, os snapshots
+`dados_anteriores`/`dados_novos` e o ID de `solicitacao_troca`. Professores só
+visualizam históricos das próprias aulas; a coordenação mantém a visão geral.
+
+O painel público da TV e as consultas de aulas do professor mantêm seu contrato
+anterior. Cursos, recursos, autenticação, notificações e tabelas auxiliares não
+receberam expansões desnecessárias. As permissões e validações de escrita
+continuam sendo aplicadas pelo backend.
+
+O Swagger separa schemas de entrada (sufixo `Request`, com IDs) e saída (com
+objetos). Essa separação também remove campos somente de escrita dos schemas
+de resposta; não altera o comportamento dos outros endpoints.
+
+No frontend atual, a tabela de salas já lê `recurso.nome` diretamente. O painel
+da TV continua compatível. Grade, solicitações e histórico ainda contêm dados
+fixos ou estrutura inicial: a expansão prepara o contrato, mas não implementa
+a integração dessas telas. As abas de disciplinas/turmas ainda precisam das
+rotas e formulários do frontend.
 
 Usuários continuam em /api/usuarios/ nas rotas já existentes. Campos públicos: id, email, nome, matricula, first_name, last_name e tipo; password é somente escrita. Não enviar senha nem tipo_conta: esses são nomes de colunas internas do banco, não do JSON.
 
@@ -89,4 +128,10 @@ GET /api/ensalamento/historico/?alocacao=1 retorna registros com id, data_altera
 
 ## Dependências que continuam com o backend e Infra
 
-Ainda faltam endpoints do fluxo de solicitação/aprovação de troca, salas livres, dispositivos/push e uma consulta dedicada de perfil. O modelo Solicitação de Troca e seu Admin existem, mas não equivalem a uma API de solicitações pronta. A confirmação explícita de capacidade insuficiente também precisa ser definida no backend; o aviso atual não implementa esse aceite. Filtros de turno/bloco/curso no painel e de listagem precisam de contrato adicional. URL pública, CORS e aplicação das migrations na Azure dependem da equipe responsável pelo ambiente.
+Os endpoints de solicitação/aprovação de troca, salas livres e dispositivos já
+existem na API; sua integração nas telas e a configuração das credenciais de
+push precisam ser verificadas no ambiente utilizado. Uma consulta dedicada de
+perfil ainda precisa de contrato próprio. A confirmação explícita de capacidade
+insuficiente também precisa ser definida; o aviso atual não implementa esse
+aceite. Filtros adicionais do painel dependem de contrato específico. Credenciais,
+rede, CORS e migrations devem ser conferidos no ambiente de publicação.

@@ -227,6 +227,7 @@ REST_FRAMEWORK = {
 
 # drf-spectacular
 SPECTACULAR_SETTINGS = {
+    "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "SalaTipoEnum": "ensalamento.models.sala.Sala.Tipo",
         "UsuarioTipoEnum": "contas.models.Usuario.TipoUsuario",
