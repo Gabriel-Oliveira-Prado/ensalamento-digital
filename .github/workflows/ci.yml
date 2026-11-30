@@ -50,6 +50,7 @@ jobs:
       POSTGRES_USER: ensalamento
       POSTGRES_PASSWORD: ensalamento
       POSTGRES_HOST: 127.0.0.1
+      POSTGRES_SSLMODE: disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
