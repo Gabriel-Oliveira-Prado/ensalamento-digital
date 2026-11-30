@@ -1,12 +1,14 @@
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useResourcesStore } from "@/stores/resources.store";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export interface Resource {
     id: number;
     nome: string;
 }
+
+export type CreateResourcePayload = Omit<Resource, "id">;
 
 export function useResources() {
     const access = useAuthStore((s) => s.access);
@@ -22,5 +24,19 @@ export function useResources() {
         staleTime: 1000 * 60,
         refetchOnWindowFocus: true,
         enabled: !!access,
+    });
+}
+
+export function useCreateResource() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (payload: CreateResourcePayload) => {
+            const res = await api.post<Resource>("/ensalamento/recursos/", payload);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["resources"] });
+        },
     });
 }
