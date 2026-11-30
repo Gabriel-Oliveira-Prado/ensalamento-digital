@@ -16,55 +16,72 @@ No PowerShell, entre na pasta `backend` e crie o ambiente virtual:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-## Banco PostgreSQL
+## PostgreSQL no Azure
 
-Crie o usuário e o banco usando o `psql` ou outra ferramenta de administração:
+O ambiente de desenvolvimento da equipe usa o Azure Database for PostgreSQL Flexible Server `psql-ensalamento-infra1` e o banco `ensalamento_dev`. O `.env.example` já contém esses valores não secretos como referência. Confirme com a Infra o usuário autorizado e obtenha a senha por um canal seguro; não compartilhe credenciais nem as adicione ao Git.
 
-```sql
-CREATE USER ensalamento WITH PASSWORD 'ensalamento';
-CREATE DATABASE ensalamento OWNER ensalamento;
-```
+Edite o `.env` criado na instalação e preencha `POSTGRES_USER` e `POSTGRES_PASSWORD` com as credenciais fornecidas pela Infra. Mantenha `POSTGRES_DB=ensalamento_dev`, o hostname do servidor, a porta `5432` e `POSTGRES_SSLMODE=require`. O `.env` é ignorado pelo Git; não o substitua se já tiver credenciais configuradas.
 
-O PostgreSQL é o banco padrão. Configure as variáveis no PowerShell antes de iniciar o Django:
+Gere uma chave Django local e coloque o resultado em `DJANGO_SECRET_KEY` no `.env`:
 
 ```powershell
-$env:DJANGO_SECRET_KEY="uma-chave-local-segura"
-$env:DATABASE_ENGINE="postgresql"
-$env:POSTGRES_DB="ensalamento"
-$env:POSTGRES_USER="ensalamento"
-$env:POSTGRES_PASSWORD="ensalamento"
-$env:POSTGRES_HOST="127.0.0.1"
-$env:POSTGRES_PORT="5432"
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
-O arquivo `.env.example` lista as variáveis do banco e da chave do Django. O projeto carrega o arquivo `.env` da pasta backend; variáveis já definidas no ambiente têm precedência.
+O projeto carrega `backend/.env`; variáveis já definidas no ambiente do PowerShell têm precedência. O exemplo usa `DJANGO_DEBUG=True` para desenvolvimento local. Não use essa configuração ao publicar a aplicação.
 
-| Variável | Padrão | Uso |
-| --- | --- | --- |
-| `DATABASE_ENGINE` | `postgresql` | Use `postgresql` no projeto e `sqlite` somente em testes rápidos |
-| `POSTGRES_DB` | `ensalamento` | Nome do banco |
-| `POSTGRES_USER` | `ensalamento` | Usuário do banco |
-| `POSTGRES_PASSWORD` | `ensalamento` | Senha do banco |
-| `POSTGRES_HOST` | `127.0.0.1` | Servidor do PostgreSQL |
-| `POSTGRES_PORT` | `5432` | Porta do PostgreSQL |
-| `POSTGRES_CONN_MAX_AGE` | `60` | Tempo de reutilização das conexões em segundos |
-| `POSTGRES_SSLMODE` | vazio | Use `require` quando a hospedagem exigir SSL |
-| `DJANGO_SECRET_KEY` | chave insegura local | Chave do Django; deve ser definida fora do código em produção |
-
-## Preparação do projeto
-
-Com o PostgreSQL em execução e as variáveis configuradas:
+Antes de conectar, o computador precisa estar na rede autorizada pela Infra. Com acesso público, a regra de firewall do servidor deve permitir o IP de saída da sua rede; com acesso privado, conecte-se à rede/VPN indicada pela Infra. O teste abaixo verifica a porta:
 
 ```powershell
+$dbHost = "psql-ensalamento-infra1.postgres.database.azure.com"
+Test-NetConnection -ComputerName $dbHost -Port 5432
+```
+
+`TcpTestSucceeded` deve ser `True`. Em seguida, valide as configurações Django e a conexão autenticada:
+
+```powershell
+python manage.py check
+python manage.py shell -c "from django.db import connection; connection.ensure_connection(); c = connection.cursor(); c.execute('SELECT current_database(), current_user'); print(c.fetchone()); c.close()"
+```
+
+A consulta deve retornar `ensalamento_dev` como banco. Antes de aplicar migrations, confirme com a Infra que o banco é o destino correto e se já contém tabelas ou dados. Em uma base vazia, confira e aplique o plano:
+
+```powershell
+python manage.py migrate --plan
 python manage.py migrate
+```
+
+Se a base já tiver dados ou estrutura criada fora do Django, não aplique migrations antes de revisar [MIGRATIONS.md](MIGRATIONS.md). Não execute `database/01_schema.sql` em uma base em uso: ele recria tabelas.
+
+Depois das migrations, crie seu usuário individual para o Django Admin e inicie a API:
+
+```powershell
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-A API ficará disponível em `http://127.0.0.1:8000/`.
+Acesse o painel em `http://127.0.0.1:8000/admin/`. Não compartilhe a conta ou senha do superusuário.
+
+| Variável | Valor de desenvolvimento no `.env.example` | Uso |
+| --- | --- | --- |
+| `DJANGO_DEBUG` | `True` | Ativa o modo de desenvolvimento local; deve ser `False` ao publicar |
+| `DJANGO_SECRET_KEY` | vazio | Gere uma chave local; não a compartilhe nem a versione |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hosts permitidos pelo Django |
+| `DATABASE_ENGINE` | `postgresql` | Banco PostgreSQL; SQLite é usado somente para testes rápidos |
+| `POSTGRES_DB` | `ensalamento_dev` | Banco de desenvolvimento da equipe |
+| `POSTGRES_USER` | `ensalamento_admin` | Substitua se a Infra fornecer outro usuário |
+| `POSTGRES_PASSWORD` | vazio | Senha fornecida pela Infra; nunca a versione |
+| `POSTGRES_HOST` | `psql-ensalamento-infra1.postgres.database.azure.com` | FQDN do Flexible Server |
+| `POSTGRES_PORT` | `5432` | Porta PostgreSQL |
+| `POSTGRES_CONN_MAX_AGE` | `60` | Tempo de reutilização das conexões em segundos |
+| `POSTGRES_SSLMODE` | `require` | Exige TLS no Azure |
+| `POSTGRES_SSLROOTCERT` | vazio | Opcional; caminho do certificado raiz para `verify-full` |
+| `FIREBASE_CREDENTIALS_PATH` | vazio | Caminho local das credenciais do Firebase, se usadas |
+
+Com as migrations aplicadas e o servidor iniciado, a API fica disponível em `http://127.0.0.1:8000/`.
 
 ## Documentação da API
 
@@ -120,17 +137,18 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/auth/token/" -Con
 
 ## Testes
 
-Para executar rapidamente a suíte com um banco SQLite temporário:
+Para executar a suíte sem criar/remover um banco de teste no Azure, use SQLite temporário:
 
 ```powershell
+$env:DJANGO_DEBUG="True"
 $env:DATABASE_ENGINE="sqlite"
 python manage.py check
 python manage.py test --settings=config.test_settings
 ```
 
-Para validar a integração com PostgreSQL, mantenha `DATABASE_ENGINE=postgresql`, configure o banco de teste e execute o mesmo comando de testes.
+Essas variáveis valem para o terminal atual e prevalecem sobre `.env`. Feche-o e abra um terminal novo para voltar à configuração de PostgreSQL do `.env`.
 
-O usuário de testes PostgreSQL precisa poder criar o banco de teste. A CI executa a suíte em PostgreSQL, incluindo concorrência. O SQLite pula os testes de exclusão/concorrência e não substitui essa validação.
+Ao executar `python manage.py test` com PostgreSQL, Django cria e apaga um banco temporário chamado `test_ensalamento_dev`. Isso requer permissão para criar bancos, pode demorar ao usar um servidor remoto e apaga qualquer banco temporário com esse nome que já exista. Não execute a suíte contra o banco principal nem confirme a remoção sem verificar com a Infra que o banco `test_ensalamento_dev` é descartável. A CI já executa os testes em PostgreSQL; SQLite pula os testes de exclusão/concorrência e não substitui essa validação.
 
 Veja [MIGRATIONS.md](MIGRATIONS.md) para atualizar bancos existentes, preparar dados legados, entender as diferenças intencionais em relação ao SQL e carregar uma demonstração com `python manage.py carregar_demo`. O [contrato do frontend](../docs/contrato-frontend.md) descreve os novos campos e as rotas.
 
@@ -157,7 +175,7 @@ Veja [MIGRATIONS.md](MIGRATIONS.md) para atualizar bancos existentes, preparar d
 python manage.py makemigrations
 python manage.py migrate
 python manage.py check
-python manage.py test
+python manage.py showmigrations
 python manage.py spectacular --file openapi.yml --validate
 ```
 
