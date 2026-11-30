@@ -1,6 +1,10 @@
 import { useClassrooms, type ClassroomType } from "@/hooks/classroom.hook";
+import { useResources } from "@/hooks/resources.hook";
+import { getColor } from "@/utils/class.types.colors";
+import { cn } from "cn";
 import { School2Icon, Skull } from "lucide-react";
 import { useState } from "react";
+import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "./ui/empty";
@@ -49,22 +53,49 @@ export function ClassroomsForm() {
 }
 
 function ClassroomTable({ classrooms }: { classrooms: ClassroomType[] }) {
+    const { data: resources } = useResources();
+
     return (
         <Table>
             <TableHeader className="bg-foreground-nassau">
-                <TableHead className="text-apoio pl-4 font-bold">Sala</TableHead>
+                <TableHead className="text-apoio w-48 pl-4 font-bold">Sala</TableHead>
+                <TableHead className="text-apoio w-32 font-bold">Bloco</TableHead>
+                <TableHead className="text-apoio w-32 font-bold">Andar</TableHead>
                 <TableHead className="text-apoio w-48 font-bold">Tipo</TableHead>
-                <TableHead className="text-apoio w-32 font-bold">Cap.</TableHead>
+                <TableHead className="text-apoio w-24 font-bold">Cap.</TableHead>
+                <TableHead className="text-apoio pl-4 font-bold">Recursos</TableHead>
+                <TableHead className="text-apoio pl-4 font-bold"></TableHead>
             </TableHeader>
             <TableBody>
                 {classrooms.map((room) => (
                     <TableRow key={room.id} className="hover:bg-white">
-                        <TableCell className="flex items-center gap-1 pl-4 font-bold">
-                            <div className="bg-red-nassau h-6 w-1 rounded-full"></div>
+                        <TableCell className="flex items-center gap-2 pl-4 font-bold">
+                            <div className={cn("h-8 w-2 rounded-full", getColor(room.tipo))}></div>
                             {room.nome}
                         </TableCell>
+                        <TableCell className="text-apoio">Bloco {room.bloco}</TableCell>
+                        <TableCell>{room.andar}</TableCell>
                         <TableCell>{room.tipo}</TableCell>
-                        <TableCell>{room.capacidade}</TableCell>
+                        <TableCell className="font-bold">{room.capacidade}</TableCell>
+                        <TableCell>
+                            {room.recursos.map((r) => {
+                                if (!resources) return;
+                                const name = resources.find((e) => e.id === r)?.nome;
+                                if (!name) return;
+                                return (
+                                    <Badge className="bg-green-nassau/65 px-3" key={r}>
+                                        {name}
+                                    </Badge>
+                                );
+                            })}
+                        </TableCell>
+                        <TableCell>
+                            {room.ativa && (
+                                <div className="relative mr-4 ml-auto size-3 rounded-full bg-green-500">
+                                    <div className="absolute size-3 animate-ping rounded-full bg-green-500"></div>
+                                </div>
+                            )}
+                        </TableCell>
                     </TableRow>
                 ))}
             </TableBody>

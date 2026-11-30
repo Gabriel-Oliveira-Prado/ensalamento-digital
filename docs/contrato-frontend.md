@@ -4,8 +4,8 @@ Contrato preparado na branch codex/alinhar-migrations-schema em 29/11/2026. Este
 
 ## Checklist para a equipe do frontend
 
-- [ ] Configurar VITE_API_URL com a URL da API, terminando em /api, sem credenciais do PostgreSQL no navegador. Confirmar com Infra a origem liberada no CORS.
-- [ ] Corrigir a renovação de token em src/services/api.ts: POST /auth/token/refresh/ com {"refresh":"..."}. A rota /auth/token/ recebe email/password e serve para login.
+- [x] Configurar VITE_API_URL com a URL da API, terminando em /api, sem credenciais do PostgreSQL no navegador. Confirmar com Infra a origem liberada no CORS.
+- [x] Corrigir a renovação de token em src/services/api.ts: POST /auth/token/refresh/ com {"refresh":"..."}. A rota /auth/token/ recebe email/password e serve para login.
 - [ ] Atualizar os cadastros e tipos TypeScript conforme a tabela abaixo. Usar o Swagger publicado e atualizado, não o formato antigo do mock.
 - [ ] Incluir cadastro de cursos e semestres, além de professores e coordenadores. Matrícula agora é atributo do usuário, não do professor.
 - [ ] Incorporar bloco no formulário de Sala. Não criar CRUD independente de Bloco.
@@ -17,7 +17,7 @@ Contrato preparado na branch codex/alinhar-migrations-schema em 29/11/2026. Este
 - [ ] Trocar sala/horário pela rota específica, sempre com motivo. Não usar PATCH de Alocação para essa troca. Um Horário em uso não pode ser editado pela API: criar outro e selecionar na troca.
 - [ ] Integrar a tela de Histórico, removendo linhas fixas; usar autor e salas anterior/nova. O histórico ainda não tem snapshots dos horários anterior/novo.
 - [ ] Implementar o painel da TV consumindo o endpoint público, com atualização periódica, estados carregando/vazio/erro e último resultado em caso de falha.
-- [ ] Proteger telas administrativas por autenticação e perfil. O backend continua sendo responsável pela autorização. O login JWT atual retorna tokens, sem um objeto de perfil; alinhar a obtenção do perfil com a equipe de backend.
+- [x] Proteger telas administrativas por autenticação e perfil. O backend continua sendo responsável pela autorização. O login JWT atual retorna tokens, sem um objeto de perfil; alinhar a obtenção do perfil com a equipe de backend.
 - [ ] Validar o fluxo integrado no ambiente publicado: cadastro → alocação → conflito → troca → histórico → atualização do painel.
 
 ## Campos e rotas dos cadastros
