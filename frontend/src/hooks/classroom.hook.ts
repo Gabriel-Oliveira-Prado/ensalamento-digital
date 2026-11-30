@@ -1,13 +1,14 @@
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
-import { useResourcesStore } from "@/stores/resources.store";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+export type ClassroomKind = "Laboratório" | "Sala de aula";
 
 export interface ClassroomType {
     id: number;
     nome: string;
-    tipo: "Laboratório" | "Sala de aula";
-    bloco: string;
+    tipo: ClassroomKind;
+    bloco?: string | null;
     andar: string;
     capacidade: number;
     ativa: boolean;
@@ -15,19 +16,33 @@ export interface ClassroomType {
     recursos: number[];
 }
 
+export type CreateClassroomPayload = Omit<ClassroomType, "id" | "cursos">;
+
 export function useClassrooms() {
     const access = useAuthStore((s) => s.access);
-    const setResources = useResourcesStore((s) => s.setResources);
 
     return useQuery({
         queryKey: ["classrooms", access],
         queryFn: async () => {
             const res = await api.get<ClassroomType[]>("/ensalamento/salas/");
-            setResources(res.data);
             return res.data;
         },
         staleTime: 1000 * 60,
         refetchOnWindowFocus: true,
         enabled: !!access,
+    });
+}
+
+export function useCreateClassroom() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (payload: CreateClassroomPayload) => {
+            const res = await api.post<ClassroomType>("/ensalamento/salas/", payload);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+        },
     });
 }
