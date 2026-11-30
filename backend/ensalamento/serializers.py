@@ -439,7 +439,13 @@ class AlocacaoSerializer(serializers.ModelSerializer):
         sala = attrs.get(
             "sala",
             getattr(self.instance, "sala", None),
-        )
+        ) 
+
+        if sala is not None and not sala.ativa:
+            raise serializers.ValidationError({
+                "sala": "Não é possível realizar alocações em salas inativas."
+            })
+            
         turma = attrs.get(
             "turma",
             getattr(self.instance, "turma", None),
