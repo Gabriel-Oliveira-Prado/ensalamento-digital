@@ -1,9 +1,11 @@
 import { usePageHeaderStore } from "@/stores/header.store";
+import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { Button } from "./ui/button";
 import { SidebarTrigger } from "./ui/sidebar";
 
 export function AdminHeader() {
+    const navigate = useNavigate();
     const metadata = usePageHeaderStore((s) => s.metadata);
 
     return (
@@ -20,7 +22,13 @@ export function AdminHeader() {
                         <span className="hidden md:inline">{metadata.spanDescription}</span>
                     </span>
                 </div>
-                <Button variant="outline" size="icon" className="rounded-full">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label="Avisos"
+                    onClick={() => navigate("/avisos")}
+                >
                     <Bell />
                 </Button>
             </div>
