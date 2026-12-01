@@ -72,7 +72,7 @@ const entities: EntityConfig[] = [
     {
         key: "horarios",
         label: "Horários",
-        endpoint: "/ensalamento/horarios/",
+        endpoint: "./horarios",
         fields: [
             { name: "dia", label: "Dia", type: "date" },
             { name: "hora_inicio", label: "Início", type: "time" },
