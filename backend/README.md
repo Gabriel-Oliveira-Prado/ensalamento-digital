@@ -21,6 +21,107 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 ## PostgreSQL no Azure
 
+O ambiente compartilhado de desenvolvimento utiliza o Azure Database
+for PostgreSQL Flexible Server e o banco `ensalamento_dev`.
+
+O arquivo `.env.example` contém configurações de exemplo para PostgreSQL
+local. Para utilizar o banco da Azure, ajuste as variáveis abaixo no
+arquivo `.env`, conforme as informações fornecidas pela equipe de Infra.
+
+```env
+DATABASE_ENGINE=postgresql
+POSTGRES_DB=ensalamento_dev
+POSTGRES_USER=usuario_fornecido_pela_infra
+POSTGRES_PASSWORD=senha_fornecida_pela_infra
+POSTGRES_HOST=psql-ensalamento-infra1.postgres.database.azure.com
+POSTGRES_PORT=5432
+POSTGRES_SSLMODE=require
+```
+
+Nunca compartilhe credenciais nem versione o arquivo `.env`.
+Confirme com a equipe de Infra se o servidor, o banco e as permissões
+estão corretos antes de aplicar migrations.
+
+## Instalação local com Git Bash
+
+Para executar o backend em um ambiente local, sem depender do banco
+compartilhado da Azure, utilize o SQLite.
+
+### Clonar o repositório
+
+```bash
+git clone https://github.com/Gabriel-Oliveira-Prado/ensalamento-digital.git
+cd ensalamento-digital/backend
+```
+
+### Criar e ativar o ambiente virtual
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+```
+
+### Instalar as dependências
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Configurar o ambiente
+
+```bash
+if [ ! -f .env ]; then cp .env.example .env; fi
+
+export DJANGO_SETTINGS_MODULE=config.settings
+export DJANGO_DEBUG=True
+export DATABASE_ENGINE=sqlite
+```
+
+As variáveis definidas com `export` possuem precedência sobre o arquivo
+`.env` e permanecem válidas durante a sessão atual do terminal.
+
+### Preparar o banco de dados local
+
+```bash
+python manage.py check
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+### Carregar dados de demonstração (opcional)
+
+```bash
+python manage.py carregar_demo
+```
+
+Execute esse comando somente em um ambiente local ou de demonstração autorizado.
+
+### Iniciar o servidor
+
+```bash
+python manage.py runserver
+```
+
+### Endereços disponíveis
+
+| Serviço      | Endereço                          |
+| ------------ | --------------------------------- |
+| API          | http://127.0.0.1:8000/            |
+| Django Admin | http://127.0.0.1:8000/admin/      |
+| Swagger UI   | http://127.0.0.1:8000/api/docs/   |
+| ReDoc        | http://127.0.0.1:8000/api/redoc/  |
+| OpenAPI      | http://127.0.0.1:8000/api/schema/ |
+
+### Limitações do SQLite
+
+O SQLite deve ser utilizado somente para desenvolvimento e testes locais.
+
+Algumas restrições de integridade, sobreposição e concorrência exigem
+PostgreSQL. Portanto, os testes locais com SQLite não substituem a
+validação completa com PostgreSQL.
+
+Nunca utilize SQLite como banco de dados de produção.
+
 O ambiente de desenvolvimento da equipe usa o Azure Database for PostgreSQL Flexible Server `psql-ensalamento-infra1` e o banco `ensalamento_dev`. O `.env.example` já contém esses valores não secretos como referência. Confirme com a Infra o usuário autorizado e obtenha a senha por um canal seguro; não compartilhe credenciais nem as adicione ao Git.
 
 Edite o `.env` criado na instalação e preencha `POSTGRES_USER` e `POSTGRES_PASSWORD` com as credenciais fornecidas pela Infra. Mantenha `POSTGRES_DB=ensalamento_dev`, o hostname do servidor, a porta `5432` e `POSTGRES_SSLMODE=require`. O `.env` é ignorado pelo Git; não o substitua se já tiver credenciais configuradas.
@@ -65,22 +166,36 @@ python manage.py runserver
 
 Acesse o painel em `http://127.0.0.1:8000/admin/`. Não compartilhe a conta ou senha do superusuário.
 
-| Variável | Valor de desenvolvimento no `.env.example` | Uso |
-| --- | --- | --- |
-| `DJANGO_DEBUG` | `True` | Ativa o modo de desenvolvimento local; deve ser `False` ao publicar |
-| `DJANGO_SECRET_KEY` | vazio | Gere uma chave local; não a compartilhe nem a versione |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hosts permitidos pelo Django |
-| `DATABASE_ENGINE` | `postgresql` | Banco PostgreSQL; SQLite é usado somente para testes rápidos |
-| `POSTGRES_DB` | `ensalamento_dev` | Banco de desenvolvimento da equipe |
-| `POSTGRES_USER` | `ensalamento_admin` | Substitua se a Infra fornecer outro usuário |
-| `POSTGRES_PASSWORD` | vazio | Senha fornecida pela Infra; nunca a versione |
-| `POSTGRES_HOST` | `psql-ensalamento-infra1.postgres.database.azure.com` | FQDN do Flexible Server |
-| `POSTGRES_PORT` | `5432` | Porta PostgreSQL |
-| `POSTGRES_CONN_MAX_AGE` | `60` | Tempo de reutilização das conexões em segundos |
-| `POSTGRES_SSLMODE` | `require` | Exige TLS no Azure |
-| `POSTGRES_SSLROOTCERT` | vazio | Opcional; caminho do certificado raiz para `verify-full` |
-| `WEB_PUSH_VAPID_PRIVATE_KEY` | vazio | Chave VAPID privada no formato PEM |
-| `WEB_PUSH_VAPID_SUBJECT` | vazio | Contato VAPID no formato `mailto:` |
+|
+
+## Variáveis de ambiente
+
+| Variável                     | Valor de exemplo ou padrão    | Finalidade                                                                 |
+| ---------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| `DJANGO_SECRET_KEY`          | `change-this-local-secret`    | Chave de segurança do Django. Substituir por uma chave segura em produção. |
+| `DJANGO_DEBUG`               | `True`                        | Modo de desenvolvimento. Deve ser `False` em produção.                     |
+| `DJANGO_ALLOWED_HOSTS`       | `localhost,127.0.0.1,backend` | Hosts autorizados pelo Django.                                             |
+| `DATABASE_ENGINE`            | `postgresql`                  | Define o banco de dados. SQLite somente para desenvolvimento e testes.     |
+| `POSTGRES_DB`                | `ensalamento_dev`             | Nome do banco PostgreSQL.                                                  |
+| `POSTGRES_USER`              | `ensalamento_admin`           | Usuário do banco.                                                          |
+| `POSTGRES_PASSWORD`          | `change-this-local-password`  | Senha de exemplo. Substituir pelas credenciais autorizadas.                |
+| `POSTGRES_HOST`              | `db`                          | Host do banco. Ajustar conforme o ambiente utilizado.                      |
+| `POSTGRES_PORT`              | `5432`                        | Porta do PostgreSQL.                                                       |
+| `POSTGRES_SSLMODE`           | Vazio                         | Configuração SSL. Utilizar `require` na Azure.                             |
+| `POSTGRES_SSLROOTCERT`       | Vazio                         | Certificado raiz opcional.                                                 |
+| `POSTGRES_CONN_MAX_AGE`      | `60`                          | Tempo de reutilização das conexões.                                        |
+| `CORS_ALLOWED_ORIGINS`       | Vazio no settings base        | Origens autorizadas a acessar a API pelo navegador.                        |
+| `CSRF_TRUSTED_ORIGINS`       | Vazio no settings base        | Origens confiáveis para requisições protegidas por CSRF.                   |
+| `DATABASE_URL`               | Vazio                         | URL de conexão PostgreSQL, suportada pelo perfil Render.                   |
+| `DJANGO_SETTINGS_MODULE`     | `config.settings`             | Módulo de configuração. No Render, utilizar `config.render_settings`.      |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Vazio                         | Chave privada para notificações Web Push.                                  |
+| `WEB_PUSH_VAPID_SUBJECT`     | Vazio                         | Contato associado às notificações Web Push.                                |
+
+As variáveis de ambiente do terminal possuem precedência sobre os
+valores definidos no arquivo `.env`.
+
+Os valores de exemplo não devem ser utilizados como credenciais
+de produção.
 
 Com as migrations aplicadas e o servidor iniciado, a API fica disponível em `http://127.0.0.1:8000/`.
 
@@ -108,6 +223,15 @@ execute na pasta `backend`:
 python manage.py spectacular --validate --fail-on-warn --file schema.yml
 ```
 
+A geração do schema utilizando SQLite pode produzir diferenças nos
+limites e formatos dos campos inteiros em relação ao PostgreSQL.
+
+Para atualizar o arquivo oficial `schema.yml`, utilize PostgreSQL
+em um ambiente de desenvolvimento autorizado e valide as alterações
+antes de realizar o commit.
+
+Não é necessário utilizar o banco de produção para gerar o schema.
+
 ## Usuários de teste para integração
 
 Após aplicar as migrations no banco de desenvolvimento/homologação configurado, execute:
@@ -116,10 +240,10 @@ Após aplicar as migrations no banco de desenvolvimento/homologação configurad
 python manage.py criar_usuarios_teste
 ```
 
-| Perfil | E-mail padrão | Senha inicial de desenvolvimento |
-| --- | --- | --- |
-| Professor | professor.demo@example.test | IntegracaoProf@2026! |
-| Coordenação | coordenacao.demo@example.test | IntegracaoCoord@2026! |
+| Perfil      | E-mail padrão                 | Senha inicial de desenvolvimento |
+| ----------- | ----------------------------- | -------------------------------- |
+| Professor   | professor.demo@example.test   | IntegracaoProf@2026!             |
+| Coordenação | coordenacao.demo@example.test | IntegracaoCoord@2026!            |
 
 São contas fictícias de integração, sem acesso de staff ou superusuário. O comando cria o usuário e seu model Professor/Coordenador. Pode ser repetido: preserva vínculos e senhas existentes. Para redefinir explicitamente as senhas de teste, use `python manage.py criar_usuarios_teste --redefinir-senhas`.
 
@@ -214,3 +338,140 @@ A aprovação valida conflitos de sala, professor e turma e os recursos exigidos
 As migrations reconciliam o histórico Django com o schema existente sem recriar tabelas nem apagar dados. Antes de migrar uma base legada que não tenha o schema de `database/01_schema.sql`, verifique e preencha valores obrigatórios sem origem conhecida; a migration interrompe a execução se encontrar registros incompletos. Nunca execute `database/01_schema.sql` em uma base com dados, pois o script de desenvolvimento recria as tabelas.
 
 Após validar a configuração do banco, execute `python manage.py migrate`, depois `python manage.py test ensalamento.test_sprint4` e `python manage.py test`. Para validar os guards concorrentes, a suíte PostgreSQL também inclui `ensalamento.test_postgresql_constraints`. Para atualizar o Swagger: `python manage.py spectacular --validate --file schema.yml`.
+
+## Solução de problemas comuns
+
+### DJANGO_SECRET_KEY deve ser definida
+
+Esse erro ocorre quando o Django inicia com o modo DEBUG desativado
+e sem uma chave secreta configurada.
+
+Para desenvolvimento local com SQLite, execute no Git Bash:
+
+```bash
+export DJANGO_SETTINGS_MODULE=config.settings
+export DJANGO_DEBUG=True
+export DATABASE_ENGINE=sqlite
+```
+
+No PowerShell:
+
+```powershell
+$env:DJANGO_SETTINGS_MODULE="config.settings"
+$env:DJANGO_DEBUG="True"
+$env:DATABASE_ENGINE="sqlite"
+```
+
+Essas configurações são exclusivas para desenvolvimento local.
+Em produção, configure uma chave secreta segura e mantenha DEBUG=False.
+
+### ModuleNotFoundError
+
+O erro indica que uma dependência Python não está instalada
+no ambiente utilizado.
+
+Ative o ambiente virtual e execute:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Esse procedimento também deve ser realizado após atualizar
+a branch quando houver mudanças nas dependências.
+
+### Erro de conexão com PostgreSQL
+
+Verifique:
+
+- Se o servidor PostgreSQL está disponível.
+- Se as credenciais estão corretas.
+- Se o hostname e a porta estão corretos.
+- Se o firewall da Azure permite a conexão.
+- Se POSTGRES_SSLMODE=require está configurado para a Azure.
+- Se as variáveis do terminal estão sobrescrevendo o arquivo .env.
+
+O hostname db é destinado ao ambiente em que esse nome
+é resolvido pela rede interna, como Docker.
+
+### Migrations pendentes
+
+Em um banco local ou descartável, execute:
+
+```bash
+python manage.py showmigrations
+python manage.py migrate --plan
+python manage.py migrate
+```
+
+Para bancos compartilhados ou de produção, consulte
+[MIGRATIONS.md](MIGRATIONS.md) antes de aplicar alterações.
+
+### Aviso models.W038 no SQLite
+
+O SQLite não suporta restrições de unicidade adiáveis.
+
+Esse aviso é esperado durante os testes locais e não representa
+necessariamente uma falha na aplicação.
+
+A validação completa das restrições de integridade e concorrência
+deve ser realizada no PostgreSQL.
+
+### Erro 401 Unauthorized
+
+Verifique se o token JWT está válido e se o cabeçalho
+da requisição foi enviado corretamente:
+
+```text
+Authorization: Bearer SEU_ACCESS_TOKEN
+```
+
+Caso o token tenha expirado, utilize a rota
+/api/auth/token/refresh/ ou realize um novo login.
+
+### Erro 403 Forbidden
+
+O usuário autenticado não possui a permissão necessária
+para executar a operação solicitada.
+
+Verifique o perfil do usuário e as permissões do endpoint.
+
+### Erro de CORS
+
+Verifique se a origem do frontend está autorizada
+na variável CORS_ALLOWED_ORIGINS.
+
+Em produção, utilize origens HTTPS explícitas,
+sem caminhos ou barras finais.
+
+### Falha na geração do Swagger
+
+Verifique as dependências e as configurações:
+
+```bash
+python -m pip install -r requirements.txt
+python manage.py check
+python manage.py spectacular --validate --fail-on-warn --file schema.yml
+```
+
+O arquivo oficial da documentação OpenAPI é schema.yml.
+
+### Variáveis de ambiente perdidas ao fechar o terminal
+
+As variáveis configuradas com export no Git Bash ou
+$env no PowerShell são válidas somente durante a sessão atual.
+
+Configure o arquivo .env local ou execute novamente
+os comandos ao abrir um novo terminal.
+
+Nunca versione o arquivo .env com credenciais reais.
+
+### ReDoc apresenta tela branca
+
+Caso o navegador apresente o erro
+`Cannot use 'import.meta' outside a module`,
+verifique a configuração `REDOC_DIST` em
+`config/settings.py`.
+
+O projeto utiliza a versão 2.5.4 do ReDoc para manter
+a compatibilidade com o carregamento do JavaScript
+pelo drf-spectacular.
