@@ -78,8 +78,8 @@ from .serializers import (
     NotificacaoLidaResponseSerializer,
 )
 
-from .services.firebase import enviar_notificacao_push
 from .querysets import com_relacoes_alocacao
+from .services.web_push import enviar_notificacao_push
 
 
 def semestre_na_data(dia):
@@ -523,27 +523,18 @@ class AlocacaoTrocaView(APIView):
                 realizado_por=request.user,
             )
 
-            notificacao = Notificacao.objects.create(
-                destinatario=alocacao.professor.usuario,
-                titulo="Alteração no ensalamento",
-                mensagem=(
-                    "Sua aula teve alteração de sala ou horário. "
-                    "Consulte o painel para verificar os dados atualizados."
-                ),
-            )
-
-        for dispositivo in alocacao.professor.usuario.dispositivos.filter(ativo=True):
-            try:
-                enviar_notificacao_push(
-                    dispositivo.token,
-                    notificacao.titulo,
-                    notificacao.mensagem,
-                    dados={"alocacao_id": str(alocacao.pk)},
+            if alocacao.professor.usuario_id is not None:
+                notificacao = Notificacao.objects.create(
+                    destinatario=alocacao.professor.usuario,
+                    titulo="Alteração no ensalamento",
+                    mensagem=(
+                        "Sua aula teve alteração de sala ou horário. "
+                        "Consulte o painel para verificar os dados atualizados."
+                    ),
                 )
-            except Exception:
-                import logging
-
-                logging.exception("Falha ao enviar notificação push.")
+                transaction.on_commit(
+                    lambda: enviar_notificacao_push(notificacao), robust=True
+                )
 
         return Response(
             {

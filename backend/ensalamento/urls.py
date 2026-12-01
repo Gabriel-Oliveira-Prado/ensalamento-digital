@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .web_push_views import InscricaoWebPushView
+
 from .sprint4_views import (
     SolicitacaoTrocaListCreateView,
     SolicitacaoTrocaDecisaoView,
@@ -45,6 +47,7 @@ from .views import (
 
 
 urlpatterns = [
+    path("web-push/inscricoes/", InscricaoWebPushView.as_view(), name="web-push-inscricao"),
     path(
         "sala-cursos/", SalaCursoListCreateView.as_view(), name="sala-curso-list-create"
     ),

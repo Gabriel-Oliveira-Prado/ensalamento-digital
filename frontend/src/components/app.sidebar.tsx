@@ -1,3 +1,4 @@
+import { desativarPush } from "@/services/web.push";
 import logo from "@/assets/dark.svg";
 import {
     Sidebar,
@@ -105,7 +106,17 @@ export function AppSidebar() {
                                 <span className="truncate font-bold text-white">Coordenação</span>
                                 <span className="text-paragrafo truncate text-xs">Secretaria acadêmica</span>
                             </div>
-                            <Button variant="outline" size="icon" onClick={useAuthStore.getState().logout}>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={async () => {
+                                    try {
+                                        await desativarPush().catch(() => undefined);
+                                    } finally {
+                                        useAuthStore.getState().logout();
+                                    }
+                                }}
+                            >
                                 <LogOut />
                             </Button>
                         </div>

@@ -1,8 +1,7 @@
 # Backend no Render com PostgreSQL Azure
 
 Crie um Web Service ligado a `Gabriel-Oliveira-Prado/ensalamento-digital`.
-Use a branch que contém estes arquivos (`codex/render-backend` até o merge),
-linguagem Python 3, Root Directory `backend` e compute Free.
+Use a branch `main`, linguagem Python 3, Root Directory `backend` e compute Free.
 
 - Build Command: `bash build-render.sh`
 - Start Command: `bash start-render.sh`
@@ -13,6 +12,8 @@ Defina no painel, sem versionar credenciais:
 | Variável | Valor |
 | --- | --- |
 | `DJANGO_SETTINGS_MODULE` | `config.render_settings` |
+| `DJANGO_DEBUG` | `False` |
+| `DJANGO_ALLOWED_HOSTS` | `ensalamento-digital-api.onrender.com` |
 | `DJANGO_SECRET_KEY` | Gere uma chave aleatória com pelo menos 50 caracteres |
 | `CORS_ALLOWED_ORIGINS` | `https://ensalamento-digital.vercel.app` |
 | `CSRF_TRUSTED_ORIGINS` | URL HTTPS do próprio backend, se for usar o Admin |
@@ -24,11 +25,11 @@ Defina no painel, sem versionar credenciais:
 | `POSTGRES_PORT` | `5432` (ou a porta informada pelo Azure) |
 | `POSTGRES_SSLMODE` | `require` |
 
-Como alternativa aos campos `POSTGRES_*`, use `DATABASE_URL` com a conexão
-PostgreSQL completa e caracteres especiais escapados. A conexão exige TLS.
-`RENDER_EXTERNAL_HOSTNAME`, fornecido pelo Render, configura o domínio permitido.
-Domínios próprios adicionais podem ser definidos em `DJANGO_ALLOWED_HOSTS`,
-separados por vírgula.
+Preencha os campos `POSTGRES_*`: a configuração base os exige antes de carregar
+`config.render_settings`. `DATABASE_URL` sozinha não atende a essa validação.
+A conexão exige TLS. Defina explicitamente `DJANGO_ALLOWED_HOSTS`, sem protocolo;
+domínios adicionais podem ser separados por vírgula. O hostname fornecido pelo
+Render também é acrescentado pela configuração específica do serviço.
 
 O arquivo `.python-version` seleciona Python 3.13 com o patch disponível no
 Render. Se houver uma variável `PYTHON_VERSION` no painel, ela tem precedência
@@ -61,9 +62,8 @@ Origens adicionais do frontend devem ser incluídas em `CORS_ALLOWED_ORIGINS`,
 separadas por vírgula. O domínio de produção já está indicado acima.
 
 O plano gratuito do Render suspende o serviço após inatividade e pode demorar
-para responder à primeira requisição. O banco continua na Azure. Push Firebase
-depende das credenciais próprias do projeto Firebase; não é configurado por
-este deploy.
+para responder à primeira requisição. O banco continua na Azure.
+Para habilitar Web Push, siga a configuração VAPID no [README](README.md).
 
 Não há servidor de e-mail configurado por este deploy. Caso seja necessário,
 configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e `SMTP_PASSWORD` e confira as
