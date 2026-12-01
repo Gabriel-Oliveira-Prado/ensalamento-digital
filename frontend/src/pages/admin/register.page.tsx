@@ -47,7 +47,7 @@ const entities: EntityConfig[] = [
     {
         key: "disciplinas",
         label: "Disciplinas",
-        endpoint: "/ensalamento/disciplinas/",
+        endpoint: "./disciplinas",
         fields: [{ name: "nome", label: "Nome" }],
     },
     {

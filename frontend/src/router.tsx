@@ -3,6 +3,7 @@ import { ClassroomsForm } from "./components/classrooms.form";
 import { CoursesForm } from "./components/courses.form";
 import { ProtectedRoute } from "./components/protected.route";
 import { ResourcesForm } from "./components/resources.form";
+import { SubjectsForm } from "./components/subjects.form";
 import { AuthLayout } from "./layouts/auth.layout";
 import { DashboardLayout } from "./layouts/dashboard.layout";
 import { RootLayout } from "./layouts/root.layout";
@@ -50,6 +51,10 @@ export const router = createBrowserRouter([
                                             {
                                                 path: "cursos",
                                                 element: <CoursesForm />,
+                                            },
+                                            {
+                                                path: "disciplinas",
+                                                element: <SubjectsForm />,
                                             },
                                         ],
                                     },
