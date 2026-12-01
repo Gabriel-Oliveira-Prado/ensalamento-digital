@@ -15,6 +15,7 @@ from .solicitacao_troca import SolicitacaoTroca
 from .historico import Historico
 from .notificacao import Notificacao
 from .dispositivo import Dispositivo
+from .inscricao_web_push import InscricaoWebPush
 from .curso import Curso
 from .sala_curso import SalaCurso
 
@@ -32,6 +33,7 @@ __all__ = [
     "Alocacao",
     "SolicitacaoTroca",
     "Historico",
+    "InscricaoWebPush",
     "Curso",
     "SalaCurso",
 ]
