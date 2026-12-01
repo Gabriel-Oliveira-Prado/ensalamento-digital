@@ -43,7 +43,7 @@ export default function NextClassCard({ proxima }: HeaderProps) {
                     {aula.disciplina}
                 </Text>
                 <Text style={styles.horario} numberOfLines={1}>
-                    {aula.horaInicio} – {aula.horaFim} · {aula.turma.nome}
+                    {aula.horaInicio} – {aula.horaFim} · {aula.turma?.nome ?? "Sem turma"}
                 </Text>
                 <Text style={styles.detalhe} numberOfLines={1}>
                     {detalhe}
@@ -53,10 +53,10 @@ export default function NextClassCard({ proxima }: HeaderProps) {
             {/* Placa da sala: largura fixa; o nome encolhe para caber (mesma lógica da placa dos cartões) */}
             <View style={styles.placa}>
                 <Text style={styles.placaSala} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                    {aula.sala.nome}
+                    {aula.sala?.nome ?? "Sem sala"}
                 </Text>
                 <Text style={styles.placaBloco} numberOfLines={1}>
-                    Bloco {aula.sala.bloco}
+                    Bloco {aula.sala?.bloco ?? "—"}
                 </Text>
             </View>
         </View>

@@ -6,7 +6,7 @@ from rest_framework import status
 
 from contas.models import Usuario
 from .models import (
-    Alocacao, Curso, Disciplina, Historico, Horario,
+    Alocacao, Curso, Disciplina, Historico, Horario, Notificacao,
     Professor, Sala, Semestre, SolicitacaoTroca, Turma,
 )
 
@@ -140,6 +140,9 @@ class FluxoSolicitacaoTrocaTests(TestCase):
         self.assertTrue(registro.dados_anteriores)
         self.assertTrue(registro.dados_novos)
         self.assertEqual(registro.realizado_por_id, self.coord_user.pk)
+        aviso = Notificacao.objects.get(destinatario=self.prof_user)
+        self.assertEqual(aviso.titulo, "Solicitação aprovada")
+        self.assertFalse(aviso.lida)
 
     def test_troca_de_sala_no_mesmo_horario_e_atomica(self):
         outra_aula = Alocacao.objects.create(

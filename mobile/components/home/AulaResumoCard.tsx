@@ -17,13 +17,13 @@ type AulaResumoCardProps = {
 
 export default function AulaResumoCard({ aula }: AulaResumoCardProps) {
     // Se a aula trouxer a turma, mostra "turma · N alunos"; senão, cai no nome do curso
-    const detalheTurma =  `${aula.turma.nome} · ${aula.turma.qtd_alunos} alunos`;
+    const detalheTurma =  `${aula.turma?.nome ?? "Sem turma"} · ${aula.turma?.qtd_alunos ?? "—"} alunos`;
 
     return (
         <View
             style={styles.card}
             accessible
-            accessibilityLabel={`${aula.disciplina}, ${dataCurta(aula.data)}, das ${aula.horaInicio} às ${aula.horaFim}, sala ${aula.sala.nome}, bloco ${aula.sala.bloco}`}
+            accessibilityLabel={`${aula.disciplina}, ${dataCurta(aula.data)}, das ${aula.horaInicio} às ${aula.horaFim}, sala ${aula.sala?.nome ?? "Sem sala"}, bloco ${aula.sala?.bloco ?? "—"}`}
         >
             <View style={[styles.faixa, { backgroundColor: aula.cor }]} />
 
@@ -42,10 +42,10 @@ export default function AulaResumoCard({ aula }: AulaResumoCardProps) {
             {/* Placa da sala atual: largura fixa; o nome encolhe para caber */}
             <View style={styles.placa}>
                 <Text style={styles.placaSala} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                    {aula.sala.nome}
+                    {aula.sala?.nome ?? "Sem sala"}
                 </Text>
                 <Text style={styles.placaBloco} numberOfLines={1}>
-                    Bloco {aula.sala.bloco}
+                    Bloco {aula.sala?.bloco ?? "—"}
                 </Text>
             </View>
         </View>

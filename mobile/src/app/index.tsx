@@ -50,7 +50,7 @@ export default function Page() {
 
 
   const submitLogin = async () => {
-    if ((matricula.length == 0 || senha.length == 0) ||
+    if ((matricula.length === 0 || senha.length === 0) ||
       (matricula.length > 1000 || senha.length > 1000)) {
       setErrorview("Adicione um valor válido.")
       return;
@@ -65,7 +65,11 @@ export default function Page() {
     await handleLogin({
       email: matricula,
       password: senha,
-      onError: () => setErrorview("E-mail, matrícula ou senha não foram encontrados."),
+      onError: (motivo) => setErrorview({
+        credenciais: "E-mail ou senha inválidos.",
+        sem_professor: "A conta precisa estar vinculada a um professor.",
+        falha: "Não foi possível comunicar com a API.",
+      }[motivo]),
       onSuccess: (sessao) => {
         iniciarSessao(sessao);
         router.replace("/pages/ProfessorHome")
