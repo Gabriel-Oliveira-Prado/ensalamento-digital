@@ -23,6 +23,7 @@ export function LoginPage() {
 
     const form = useForm<Login>({
         mode: "onChange",
+        defaultValues: { email: "", password: "" },
     });
 
     if (token) {

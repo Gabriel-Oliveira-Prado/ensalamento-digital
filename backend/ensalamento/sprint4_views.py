@@ -20,6 +20,7 @@ from .models import (
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Professor,
     Possui,
     Sala,
@@ -373,6 +374,13 @@ class SolicitacaoTrocaDecisaoView(APIView):
 
             solicitacao.status = decisao.validated_data["decisao"]
             solicitacao.save(update_fields=["status"])
+            destinatario_id = solicitacao.professor.usuario_id
+            if destinatario_id is not None:
+                Notificacao.objects.create(
+                    destinatario_id=destinatario_id,
+                    titulo=f"Solicitação {solicitacao.status.lower()}",
+                    mensagem=f"A coordenação decidiu sua solicitação de troca nº {solicitacao.pk}.",
+                )
 
         return Response(
             {

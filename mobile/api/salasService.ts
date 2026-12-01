@@ -1,59 +1,37 @@
 import type { Sala } from "../data/entities/sala";
-import { supabase } from "../src/app/supabase";
+import { authenticated } from "./django";
 
-/**
- * Lê a coluna `recursos` da sala (ex.: Projetor, Ar-cond.). Aceita uma lista (text[] / jsonb)
- * ou um texto separado por vírgulas. Se a coluna não existir, devolve lista vazia.
- */
-const formatarRecursos = (ligacoes: unknown): string[] => {
-   if (!Array.isArray(ligacoes)) return [];
-
-    const nomes = ligacoes
-        .map((ligacao) => ligacao?.recursos)
-        .filter((r) => r && r.status !== "INDISPONIVEL" && r.status !== "MANUTENÇÃO")
-        .map((r) => String(r.nome ?? "").trim())
-        .filter(Boolean);
-
-    return [...new Set(nomes)];
+export type ApiSala = {
+    id: number;
+    nome: string;
+    bloco: string | null;
+    capacidade: number;
+    ativa: boolean;
+    recursos: { nome: string }[];
 };
 
-/*
- *
- * @param data "YYYY-MM-DD"
- * @param hora "HH:MM"
-*/
-export async function buscarSalasNoHorario(data: string, hora: string): Promise<Sala[]> {
-    const [salasResp, ocupadasResp] = await Promise.all([
-        // Todas as salas cadastradas
-        supabase.from("salas").select("*, recursos_sala(recursos(*))"),
+export const mapSala = (sala: ApiSala, ocupada = false): Sala => ({
+    id: sala.id,
+    nome: sala.nome,
+    bloco: sala.bloco ?? "—",
+    capacidade: sala.capacidade,
+    ocupada,
+    recursos: sala.recursos.map(({ nome }) => nome),
+});
 
-        // Aulas do dia que estão acontecendo na hora escolhida
-        supabase
-            .from("aulas")
-            .select("salas(id)")
-            .eq("data", data)
-            .lte("horaInicio", hora)
-            .gt("horaFim", hora),
+export async function buscarSalasNoIntervalo(data: string, inicio: string, fim: string): Promise<Sala[]> {
+    const query = new URLSearchParams({ data, hora_inicio: inicio, hora_fim: fim });
+    const [salas, livres] = await Promise.all([
+        authenticated<ApiSala[]>("/ensalamento/salas/"),
+        authenticated<{ salas: ApiSala[] }>(`/ensalamento/salas-livres/?${query}`),
     ]);
+    const idsLivres = new Set(livres.salas.map(({ id }) => id));
+    return salas.filter(({ ativa }) => ativa).map((sala) => mapSala(sala, !idsLivres.has(sala.id)));
+}
 
-    if (salasResp.error || ocupadasResp.error) {
-        console.log("Erro buscando salas:", salasResp.error ?? ocupadasResp.error);
-        throw new Error("Falha ao buscar as salas");
-    }
-
-    // ids das salas que já têm aula nesse horário
-    const idsOcupados = new Set<number>();
-    for (const item of ocupadasResp.data as any[]) {
-        const id = item.salas?.id;
-        if (typeof id === "number") idsOcupados.add(id); // ignora aulas sem sala
-    }
-
-    return salasResp.data.map((s: any): Sala => ({
-        id: s.id,
-        nome: s.nome,
-        bloco: s.bloco,
-        capacidade: s.capacidade,
-        ocupada: idsOcupados.has(s.id),
-        recursos: formatarRecursos(s.recursos),
-    }));
+export async function buscarSalasNoHorario(data: string, hora: string): Promise<Sala[]> {
+    const [h, m] = hora.split(":").map(Number);
+    const total = h * 60 + m + 1;
+    const fim = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    return buscarSalasNoIntervalo(data, hora, fim);
 }

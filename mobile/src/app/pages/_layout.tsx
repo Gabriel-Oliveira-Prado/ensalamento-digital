@@ -1,8 +1,11 @@
 
 import { Ionicons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
+import { useAuth } from "../../../api/authContext";
 
 export default function PagesLayout() {
+  const { professor } = useAuth();
+  if (!professor) return <Redirect href="/" />;
   return (
     <Tabs
       screenOptions={{
