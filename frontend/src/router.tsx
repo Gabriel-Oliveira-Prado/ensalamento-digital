@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { ClassroomsForm } from "./components/classrooms.form";
 import { CoursesForm } from "./components/courses.form";
+import { ProfessorsForm } from "./components/professors.form";
 import { ProtectedRoute } from "./components/protected.route";
 import { ResourcesForm } from "./components/resources.form";
 import { SubjectsForm } from "./components/subjects.form";
@@ -60,6 +61,10 @@ export const router = createBrowserRouter([
                                             {
                                                 path: "turmas",
                                                 element: <TurmasForm />,
+                                            },
+                                            {
+                                                path: "professores",
+                                                element: <ProfessorsForm />,
                                             },
                                         ],
                                     },
