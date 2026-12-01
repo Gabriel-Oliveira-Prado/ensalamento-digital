@@ -5,5 +5,5 @@ drf-spectacular==0.30.0
 psycopg[binary]==3.3.9
 django-cors-headers==4.9.0
 python-dotenv>=1.0,<2.0
-dj-database-url>=2.3,<3.0
+dj-database-url>=2.3,<4.0
 pywebpush>=2.2,<3

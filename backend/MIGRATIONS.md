@@ -38,10 +38,15 @@ Configure o .env conforme .env.example e execute:
 python manage.py migrate --plan
 python manage.py migrate
 python manage.py createsuperuser
+```
+
+Opcional, somente em desenvolvimento com `DEBUG=True`:
+
+```powershell
 python manage.py carregar_demo
 ```
 
-carregar_demo cria 3 cursos, 9 disciplinas, 6 turmas, 9 professores, 6 salas, 4 recursos e 18 alocações fictícias. Exige cadastros de domínio vazios e não apaga registros; só pode ser executado com `DEBUG=True` e é bloqueado em produção. Também cria as contas de professor e coordenação descritas no README, vinculando o primeiro professor a duas alocações. As salas alocadas têm os recursos necessários e capacidade suficiente para as turmas. Para criar contas em uma base de desenvolvimento já preenchida, use criar_usuarios_teste e, se necessário, --professor-id.
+O comando cria 3 cursos, 9 disciplinas, 6 turmas, 9 professores, 6 salas, 4 recursos e 18 alocações fictícias. Exige cadastros de domínio vazios e não apaga registros; é bloqueado quando `DEBUG=False`. Também cria as contas de professor e coordenação descritas no README, vinculando o primeiro professor a duas alocações. As salas alocadas têm os recursos necessários e capacidade suficiente para as turmas. Para criar contas em uma base de desenvolvimento já preenchida, use `criar_usuarios_teste` e, se necessário, `--professor-id`.
 
 ## Banco com dados na migration 0003
 
@@ -57,13 +62,26 @@ Exemplo de mapa, com IDs que devem ser substituídos pelos IDs reais da cópia d
 
 ```json
 {
-  "Curso": [{"id": 10, "nome": "Curso aprovado pela equipe", "sigla": "CURSO", "area": "Tecnologia"}],
-  "Sala": {"1": {"andar": "Térreo", "bloco": "A"}},
-  "Disciplina": {"1": {"curso_id": 10}},
-  "Turma": {"1": {"curso_id": 10, "periodo": 4, "turno": "Manhã", "grupo": 1}},
-  "Horario": {"1": {"turno": "Manhã"}},
-  "Historico": {"1": {"usuario_id": 3, "sala_anterior_id": 1, "sala_nova_id": 2}},
-  "SolicitacaoTroca": {"1": {"data_solicitacao": "2026-11-20", "sala_desejada_id": 2}}
+  "Curso": [
+    {
+      "id": 10,
+      "nome": "Curso aprovado pela equipe",
+      "sigla": "CURSO",
+      "area": "Tecnologia"
+    }
+  ],
+  "Sala": { "1": { "andar": "Térreo", "bloco": "A" } },
+  "Disciplina": { "1": { "curso_id": 10 } },
+  "Turma": {
+    "1": { "curso_id": 10, "periodo": 4, "turno": "Manhã", "grupo": 1 }
+  },
+  "Horario": { "1": { "turno": "Manhã" } },
+  "Historico": {
+    "1": { "usuario_id": 3, "sala_anterior_id": 1, "sala_nova_id": 2 }
+  },
+  "SolicitacaoTroca": {
+    "1": { "data_solicitacao": "2026-11-20", "sala_desejada_id": 2 }
+  }
 }
 ```
 
@@ -84,9 +102,9 @@ python manage.py migrate ensalamento 0004_expandir_schema
 
 ```json
 {
-  "Professor": {"1": {"usuario_id": 7}},
-  "Coordenador": {"1": {"usuario_id": 3}},
-  "Turma": {"1": {"semestre_id": 2}}
+  "Professor": { "1": { "usuario_id": 7 } },
+  "Coordenador": { "1": { "usuario_id": 3 } },
+  "Turma": { "1": { "semestre_id": 2 } }
 }
 ```
 
@@ -96,9 +114,45 @@ Os usuários e semestres indicados devem existir. A 0002 antiga remove e-mails/s
 
 As restrições únicas do SQL são aplicadas também pelas migrations. A 0006 adiciona uma tabela interna derivada, alocacao_ocupacao, e triggers com exclusões GiST para impedir sobreposições parciais de sala, professor e turma no mesmo semestre, inclusive em transações concorrentes e escritas SQL. A tabela derivada acompanha INSERT, UPDATE, DELETE e TRUNCATE de alocacao e alterações diretas dos horários. Não exige extensão PostgreSQL adicional. A aplicação não escreve diretamente nessa tabela.
 
-No SQLite, somente a validação da API e as restrições de horário idêntico são exercitadas; as exclusões e triggers são específicas de PostgreSQL. Os testes de concorrência exigem PostgreSQL e a CI usa esse banco.
+No SQLite, as validações da API e as restrições compatíveis com esse
+banco são exercitadas. Entretanto, o SQLite não suporta restrições
+de unicidade adiáveis (deferrable unique constraints), exclusões GiST
+e os mecanismos específicos de concorrência do PostgreSQL.
+
+Durante os testes, podem aparecer avisos `models.W038` relacionados
+a essas limitações.
+
+A execução bem-sucedida da suíte no SQLite não substitui a validação
+em PostgreSQL. Os testes específicos de concorrência e integridade
+devem ser executados em PostgreSQL local descartável ou na CI.
 
 Os seeds SQL 02/03 não devem ser carregados cegamente: foi reproduzida sobreposição parcial de uma mesma turma no seed 02, rejeitada pela nova proteção. Eles permanecem como referência até a equipe de Banco corrigir as aulas conflitantes. carregar_demo oferece um conjunto pequeno válido para integração, sem modificar o material original.
+
+## Checklist de migrations em produção
+
+Antes de aplicar migrations:
+
+- [ ] Confirmar o servidor e o banco de dados de destino.
+- [ ] Verificar as permissões de acesso.
+- [ ] Realizar backup e verificar a possibilidade de restauração.
+- [ ] Conferir o histórico com `python manage.py showmigrations`.
+- [ ] Verificar o plano com `python manage.py migrate --plan`.
+- [ ] Testar a atualização em uma base de homologação.
+- [ ] Alinhar a execução com a equipe de infraestrutura.
+
+Após aplicar as migrations autorizadas:
+
+- [ ] Executar `python manage.py migrate --check`.
+- [ ] Executar `python manage.py check`.
+- [ ] Verificar a integridade dos dados existentes.
+- [ ] Validar a autenticação e os principais endpoints.
+- [ ] Verificar a disponibilidade da API após o deploy.
+
+Nunca execute comandos de demonstração, scripts destrutivos ou
+testes automatizados diretamente no banco de produção.
+
+Em caso de falha, interrompa a publicação e avalie a recuperação
+com a equipe de infraestrutura.
 
 ## Verificação
 
