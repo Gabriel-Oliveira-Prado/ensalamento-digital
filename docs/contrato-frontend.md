@@ -20,8 +20,29 @@ mais recentes que a versão publicada.
 - [ ] Trocar sala/horário pela rota específica, sempre com motivo. Não usar PATCH de Alocação para essa troca. Um Horário em uso não pode ser editado pela API: criar outro e selecionar na troca.
 - [ ] Integrar a tela de Histórico, removendo linhas fixas; usar autor e salas anterior/nova. O histórico ainda não tem snapshots dos horários anterior/novo.
 - [ ] Implementar o painel da TV consumindo o endpoint público, com atualização periódica, estados carregando/vazio/erro e último resultado em caso de falha.
-- [x] Proteger telas administrativas por autenticação e perfil. O backend continua sendo responsável pela autorização. O login JWT atual retorna tokens, sem um objeto de perfil; alinhar a obtenção do perfil com a equipe de backend.
+- [x] Exigir sessão para acessar telas administrativas.
+- [ ] Restringir a navegação administrativa por perfil. O backend já aplica as permissões. O login JWT retorna tokens e o frontend ainda precisa obter o perfil para decidir quais telas liberar.
 - [ ] Validar o fluxo integrado no ambiente publicado: cadastro → alocação → conflito → troca → histórico → atualização do painel.
+
+## Validação local da integração
+
+A validação usou a API Django local, dados fictícios em SQLite e o frontend
+executado no Edge. A execução manteve os ambientes publicados fora do teste.
+
+| Fluxo | Resultado |
+| --- | --- |
+| Autenticação e renovação JWT | Login web redirecionou para a área autenticada. Com um access token expirado, o cliente web renovou o token e repetiu a consulta. Um refresh inválido encerrou a sessão. |
+| Permissões | O acesso anônimo à área administrativa redirecionou para o login. Um professor autenticado conseguiu abrir a área administrativa, mas a API recusou o cadastro com HTTP 403 e retornou somente suas próprias alocações. |
+| Cadastros web | Os formulários de recursos e salas salvaram os registros na API e atualizaram as respectivas listagens. O cliente HTTP também cadastrou uma sala com recurso associado. |
+| Alocações | Usando o cliente HTTP do frontend, passaram a criação, a rejeição de conflito com HTTP 409, a troca de sala e a consulta ao histórico. A grade administrativa e a tela de histórico ainda usam dados locais. |
+| Painel público | A página web realizou a consulta ao painel da API sem autenticação. |
+| Mobile | Login, consultas de aulas e solicitações de troca usam Supabase. A integração desses fluxos com JWT, permissões e endpoints da API Django segue pendente. |
+
+A suíte da API teve 165 testes aprovados e cinco testes exclusivos de PostgreSQL
+foram pulados. O frontend passou no lint e no build. O mobile passou no TypeScript,
+mas a execução do lint com uma configuração Expo temporária reportou oito erros
+e 19 avisos. O item de validação completa permanece aberto até que as telas web
+restantes e o mobile usem a API Django e o fluxo seja validado no ambiente publicado.
 
 ## Campos e rotas dos cadastros
 
