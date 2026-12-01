@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 
 from django.db import IntegrityError, OperationalError
+from django.db.models.deletion import ProtectedError
 from rest_framework import status
 from rest_framework.exceptions import (
     AuthenticationFailed,
@@ -72,6 +73,12 @@ def custom_exception_handler(exc, context):
         exc = ConflitoEnsalamento(
             "conflito_concorrencia",
             "Outra alteração ocorreu ao mesmo tempo. Atualize os dados e tente novamente.",
+        )
+
+    if isinstance(exc, ProtectedError):
+        exc = ConflitoEnsalamento(
+            "registro_em_uso",
+            "Não é possível excluir o registro porque ele está vinculado a outros dados.",
         )
 
     if isinstance(exc, IntegrityError):

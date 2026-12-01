@@ -3,6 +3,7 @@ from rest_framework.exceptions import (
     NotFound,
     ValidationError,
 )
+from django.db.models.deletion import ProtectedError
 from rest_framework.test import APIRequestFactory
 
 from config.exceptions import custom_exception_handler
@@ -238,6 +239,34 @@ class AutenticacaoTestes(TestCase):
         self.assertEqual(resposta.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(len(resposta.data), 3)
 
+    def test_coordenador_nao_lista_administradores(self):
+        self.autenticar(self.coordenador)
+        resposta = self.client.get("/api/usuarios/lista/")
+        self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+        self.assertNotIn(self.admin.id, [usuario["id"] for usuario in resposta.data])
+
+    def test_coordenador_nao_acessa_nem_altera_administrador(self):
+        self.autenticar(self.coordenador)
+        base = f"/api/usuarios/{self.admin.id}"
+
+        respostas = [
+            self.client.get(f"{base}/"),
+            self.client.patch(
+                f"{base}/atualizar/",
+                {"first_name": "Alterado"},
+                format="json",
+            ),
+            self.client.delete(f"{base}/excluir/"),
+        ]
+
+        self.assertTrue(
+            all(
+                resposta.status_code == status.HTTP_403_FORBIDDEN
+                for resposta in respostas
+            )
+        )
+        self.assertTrue(Usuario.objects.filter(pk=self.admin.pk).exists())
+
     def test_detalhar_usuario(self):
         self.autenticar(self.admin)
         resposta = self.client.get(f"/api/usuarios/{self.professor.id}/")
@@ -299,6 +328,16 @@ class TratamentoErrosTests(TestCase):
             "request": self.request,
             "view": None,
         }
+
+    def test_exclusao_protegida_retorna_conflito_de_negocio(self):
+        resposta = custom_exception_handler(
+            ProtectedError("Protected record", []),
+            self.context,
+        )
+
+        self.assertEqual(resposta.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(resposta.data["erro"], "registro_em_uso")
+        self.assertIn("detalhe", resposta.data)
 
     def test_erro_de_autenticacao_padronizado(self):
         resposta = custom_exception_handler(

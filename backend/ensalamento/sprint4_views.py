@@ -31,6 +31,18 @@ from .querysets import com_relacoes_alocacao
 from .serializers import AlocacaoSerializer, ProfessorResumoSerializer, SalaResumoSerializer
 
 
+def _validar_solicitacao_pendente(origem):
+    if SolicitacaoTroca.objects.filter(
+        alocacao_origem=origem,
+        status=SolicitacaoTroca.Status.PENDENTE,
+    ).exists():
+        raise serializers.ValidationError({
+            "alocacao_origem": (
+                "Já existe uma solicitação pendente para esta aula."
+            )
+        })
+
+
 class SolicitacaoTrocaSerializer(serializers.ModelSerializer):
     alocacao_origem = RelacionamentoObjetoField(
         AlocacaoSerializer, queryset=Alocacao.objects.all()
@@ -98,15 +110,8 @@ class SolicitacaoTrocaSerializer(serializers.ModelSerializer):
                 )
             })
 
-        if origem and SolicitacaoTroca.objects.filter(
-            alocacao_origem=origem,
-            status=SolicitacaoTroca.Status.PENDENTE,
-        ).exists():
-            raise serializers.ValidationError({
-                "alocacao_origem": (
-                    "Já existe uma solicitação pendente para esta aula."
-                )
-            })
+        if origem:
+            _validar_solicitacao_pendente(origem)
 
         if destino is not None and "sala_desejada" not in attrs:
             attrs["sala_desejada"] = destino.sala
@@ -156,6 +161,11 @@ def _snapshot_alocacao(alocacao):
 
 
 def _validar_conflitos(alocacao, sala, horario, ignorar_ids):
+    if sala is not None and not sala.ativa:
+        raise ValidationError({
+            "sala": "Não é possível alocar uma sala inativa."
+        })
+
     conflitos = Alocacao.objects.filter(
         semestre_id=alocacao.semestre_id,
         horario__dia_semana=horario.dia_semana,
@@ -257,6 +267,16 @@ class SolicitacaoTrocaListCreateView(generics.ListCreateAPIView):
                 "O usuário não está associado a um cadastro de professor."
             )
         return super().create(request, *args, **kwargs)
+
+    def perform_create(self, serializer):
+        origem = serializer.validated_data["alocacao_origem"]
+        with transaction.atomic():
+            origem = get_object_or_404(
+                Alocacao.objects.select_for_update(),
+                pk=origem.pk,
+            )
+            _validar_solicitacao_pendente(origem)
+            serializer.save(alocacao_origem=origem)
 
 
 @extend_schema(

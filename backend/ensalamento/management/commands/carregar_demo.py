@@ -1,4 +1,5 @@
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
 from django.db import transaction
@@ -26,6 +27,12 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args, **options):
+        if not settings.DEBUG:
+            raise CommandError(
+                "carregar_demo é exclusivo para desenvolvimento e não pode "
+                "ser executado quando DEBUG está desativado."
+            )
+
         modelos = [
             Alocacao, Curso, Disciplina, Horario, Professor,
             Sala, Semestre, Turma, Recurso,
@@ -102,7 +109,7 @@ class Command(BaseCommand):
                     nome=f"Sala {101 + i}",
                     bloco=["A", "B", "C"][i // 2],
                     andar="Térreo" if i < 3 else "Primeiro andar",
-                    capacidade=40 if i % 2 == 0 else 35,
+                    capacidade=40,
                     tipo="Laboratório" if i in (1, 3, 5) else "Sala de aula",
                 )
                 salas.append(sala)
@@ -126,6 +133,24 @@ class Command(BaseCommand):
                     disciplina=curso_disciplinas[1],
                     recurso=recursos[1],
                 )
+
+            recursos_necessarios = {
+                disciplina.pk: set(
+                    NecessitaDe.objects.filter(
+                        disciplina=disciplina,
+                    ).values_list("recurso_id", flat=True)
+                )
+                for curso_disciplinas in disciplinas
+                for disciplina in curso_disciplinas
+            }
+            recursos_por_sala = {
+                sala.pk: set(
+                    Possui.objects.filter(
+                        sala=sala,
+                    ).values_list("recurso_id", flat=True)
+                )
+                for sala in salas
+            }
 
             turmas = []
             for curso in cursos:
@@ -184,11 +209,24 @@ class Command(BaseCommand):
                             curso_index * 3 + disciplina_index
                             + (9 if grupo_index == 1 else 0)
                         )
+                        salas_compativeis = [
+                            sala
+                            for sala in salas
+                            if recursos_necessarios[disciplina.pk]
+                            <= recursos_por_sala[sala.pk]
+                        ]
+                        if not salas_compativeis:
+                            raise CommandError(
+                                f"Nenhuma sala possui os recursos necessários "
+                                f"para {disciplina.nome}."
+                            )
 
                         Alocacao.objects.create(
                             professor=professor,
                             turma=turma,
-                            sala=salas[horario_index % len(salas)],
+                            sala=salas_compativeis[
+                                horario_index % len(salas_compativeis)
+                            ],
                             disciplina=disciplina,
                             horario=horarios[horario_index],
                             semestre=semestre,

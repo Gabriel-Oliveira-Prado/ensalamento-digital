@@ -1,10 +1,16 @@
 from datetime import date, time
+from types import SimpleNamespace
 
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 
 from contas.models import Usuario
+from .sprint4_views import (
+    SolicitacaoTrocaListCreateView,
+    SolicitacaoTrocaSerializer,
+)
 from .models import (
     Alocacao, Curso, Disciplina, Historico, Horario, Notificacao,
     Professor, Sala, Semestre, SolicitacaoTroca, Turma,
@@ -110,8 +116,36 @@ class FluxoSolicitacaoTrocaTests(TestCase):
             'motivo': 'Adequação de infraestrutura',
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertNotIn("email", response.data["professor"])
+        self.assertNotIn("email", response.data["alocacao_origem"]["professor"])
         self.assertEqual(SolicitacaoTroca.objects.count(), 1)
         self.assertEqual(SolicitacaoTroca.objects.get().status, SolicitacaoTroca.Status.PENDENTE)
+
+    def test_revalida_solicitacao_pendente_antes_de_persistir(self):
+        serializer = SolicitacaoTrocaSerializer(
+            data={
+                "alocacao_origem": self.aula1.pk,
+                "alocacao_destino": self.aula2.pk,
+                "tipo_troca": SolicitacaoTroca.TipoTroca.SALA,
+                "motivo": "Adequação de infraestrutura",
+            },
+            context={"request": SimpleNamespace(user=self.prof_user)},
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+        SolicitacaoTroca.objects.create(
+            alocacao_origem=self.aula1,
+            alocacao_destino=self.aula2,
+            professor=self.prof,
+            sala_desejada=self.sala2,
+            tipo_troca=SolicitacaoTroca.TipoTroca.SALA,
+            motivo="Solicitação concorrente",
+        )
+
+        with self.assertRaises(ValidationError):
+            SolicitacaoTrocaListCreateView().perform_create(serializer)
+
+        self.assertEqual(SolicitacaoTroca.objects.count(), 1)
 
     def test_professor_nao_solicita_troca_de_aula_alheia(self):
         self.client.force_authenticate(self.prof2_user)
@@ -143,6 +177,35 @@ class FluxoSolicitacaoTrocaTests(TestCase):
         aviso = Notificacao.objects.get(destinatario=self.prof_user)
         self.assertEqual(aviso.titulo, "Solicitação aprovada")
         self.assertFalse(aviso.lida)
+
+    def test_coordenacao_nao_aprova_sala_inativa(self):
+        sala_inativa = Sala.objects.create(
+            nome="S103",
+            capacidade=30,
+            tipo=Sala.Tipo.SALA_AULA,
+            andar="1",
+            ativa=False,
+        )
+        solicitacao = SolicitacaoTroca.objects.create(
+            alocacao_origem=self.aula1,
+            professor=self.prof,
+            sala_desejada=sala_inativa,
+            tipo_troca=SolicitacaoTroca.TipoTroca.SALA,
+            motivo="Sala indisponível",
+        )
+        self.client.force_authenticate(self.coord_user)
+
+        response = self.client.post(
+            f"/api/ensalamento/solicitacoes-troca/{solicitacao.pk}/decisao/",
+            {"decisao": SolicitacaoTroca.Status.APROVADA},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.aula1.refresh_from_db()
+        solicitacao.refresh_from_db()
+        self.assertEqual(self.aula1.sala_id, self.sala1.pk)
+        self.assertEqual(solicitacao.status, SolicitacaoTroca.Status.PENDENTE)
 
     def test_troca_de_sala_no_mesmo_horario_e_atomica(self):
         outra_aula = Alocacao.objects.create(

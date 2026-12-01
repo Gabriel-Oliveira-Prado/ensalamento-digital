@@ -86,6 +86,29 @@ class SalaCadastroRespostaTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assert_relacoes_expandidas(response.data)
 
+    def test_salas_livres_exclui_salas_inativas(self):
+        sala_inativa = Sala.objects.create(
+            nome="Sala inativa",
+            tipo="Sala de aula",
+            andar="Térreo",
+            capacidade=30,
+            ativa=False,
+        )
+
+        response = self.client.get(
+            "/api/ensalamento/salas-livres/",
+            {
+                "data": "2026-09-07",
+                "hora_inicio": "08:00",
+                "hora_fim": "09:00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        sala_ids = [sala["id"] for sala in response.data["salas"]]
+        self.assertIn(self.sala.pk, sala_ids)
+        self.assertNotIn(sala_inativa.pk, sala_ids)
+
     def test_swagger_diferencia_entrada_por_ids_e_resposta_por_objetos(self):
         schema = SchemaGenerator().get_schema(request=None, public=True)
         post = schema["paths"]["/api/ensalamento/salas/"]["post"]

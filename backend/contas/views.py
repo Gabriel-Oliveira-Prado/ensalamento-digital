@@ -47,6 +47,12 @@ class ListaUsuarioView(generics.ListAPIView):
     serializer_class = UsuarioSerializer
     permission_classes = [IsAuthenticated, PodeVisualizarUsuario]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.tipo == Usuario.TipoUsuario.COORDENADOR:
+            queryset = queryset.exclude(tipo=Usuario.TipoUsuario.ADMINISTRADOR)
+        return queryset
+
 
 @extend_schema(tags=["Usuários"], description="Consulta um usuário pelo identificador.")
 class DetalheUsuarioView(generics.RetrieveAPIView):
