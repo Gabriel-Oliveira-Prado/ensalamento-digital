@@ -12,11 +12,12 @@ Defina no painel, sem versionar credenciais:
 | Variável | Valor |
 | --- | --- |
 | `DJANGO_SETTINGS_MODULE` | `config.render_settings` |
-| `DJANGO_DEBUG` | `False` |
-| `DJANGO_ALLOWED_HOSTS` | `ensalamento-digital-api.onrender.com` |
+| `DJANGO_DEBUG` | `False` (o perfil Render sempre desativa o debug) |
 | `DJANGO_SECRET_KEY` | Gere uma chave aleatória com pelo menos 50 caracteres |
-| `CORS_ALLOWED_ORIGINS` | `https://ensalamento-digital.vercel.app` |
-| `CSRF_TRUSTED_ORIGINS` | URL HTTPS do próprio backend, se for usar o Admin |
+| `DJANGO_ALLOWED_HOSTS` | Hosts adicionais, separados por vírgula, sem protocolo |
+| `CORS_ALLOWED_ORIGINS` | Opcional. O padrão é `https://ensalamento-digital.vercel.app` |
+| `CSRF_TRUSTED_ORIGINS` | Opcional. Origens HTTPS adicionais para formulários com sessão enviados de outra origem |
+| `DJANGO_SECURE_HSTS_SECONDS` | Opcional. O padrão inicial é `3600` (uma hora) |
 | `DATABASE_ENGINE` | `postgresql` |
 | `POSTGRES_HOST` | Host do PostgreSQL Azure |
 | `POSTGRES_DB` | Nome do banco existente |
@@ -25,11 +26,11 @@ Defina no painel, sem versionar credenciais:
 | `POSTGRES_PORT` | `5432` (ou a porta informada pelo Azure) |
 | `POSTGRES_SSLMODE` | `require` |
 
-Preencha os campos `POSTGRES_*`: a configuração base os exige antes de carregar
-`config.render_settings`. `DATABASE_URL` sozinha não atende a essa validação.
-A conexão exige TLS. Defina explicitamente `DJANGO_ALLOWED_HOSTS`, sem protocolo;
-domínios adicionais podem ser separados por vírgula. O hostname fornecido pelo
-Render também é acrescentado pela configuração específica do serviço.
+Preencha os campos `POSTGRES_*` ou use `DATABASE_URL` com a conexão PostgreSQL
+completa e caracteres especiais escapados. O perfil Render aceita a URL sem
+exigir os campos separados; se ambas as formas estiverem presentes, a URL tem
+precedência. A conexão exige TLS. O hostname fornecido pelo Render é permitido
+automaticamente; use `DJANGO_ALLOWED_HOSTS` para outros hosts, sem protocolo.
 
 O arquivo `.python-version` seleciona Python 3.13 com o patch disponível no
 Render. Se houver uma variável `PYTHON_VERSION` no painel, ela tem precedência
@@ -58,8 +59,16 @@ da conexão. Valide também um login e uma consulta autenticada.
 
 No Vercel, configure `VITE_API_URL=https://<backend>.onrender.com/api` e faça
 um novo deploy do frontend. O valor precisa terminar em `/api`, sem barra final.
-Origens adicionais do frontend devem ser incluídas em `CORS_ALLOWED_ORIGINS`,
-separadas por vírgula. O domínio de produção já está indicado acima.
+Para substituir ou ampliar a lista de CORS, defina `CORS_ALLOWED_ORIGINS` com
+todas as origens desejadas, separadas por vírgula. Use o formato
+`https://dominio`, sem caminho ou barra final. O frontend autentica via token
+Bearer e só precisa estar na lista de CORS.
+
+O Django reconhece o HTTPS da borda do Render via `X-Forwarded-Proto` e
+redireciona requisições HTTP. O probe interno pode acessar `/healthz/` por HTTP
+para verificar o banco. Valide que a API pública responde por HTTPS com
+`Strict-Transport-Security` e que o navegador recebe
+`Access-Control-Allow-Origin` para o domínio do frontend.
 
 O plano gratuito do Render suspende o serviço após inatividade e pode demorar
 para responder à primeira requisição. O banco continua na Azure.
