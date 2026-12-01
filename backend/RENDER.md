@@ -1,8 +1,7 @@
 # Backend no Render com PostgreSQL Azure
 
 Crie um Web Service ligado a `Gabriel-Oliveira-Prado/ensalamento-digital`.
-Use a branch que contém estes arquivos (`codex/render-backend` até o merge),
-linguagem Python 3, Root Directory `backend` e compute Free.
+Use a branch `main`, linguagem Python 3, Root Directory `backend` e compute Free.
 
 - Build Command: `bash build-render.sh`
 - Start Command: `bash start-render.sh`
@@ -27,11 +26,11 @@ Defina no painel, sem versionar credenciais:
 | `POSTGRES_PORT` | `5432` (ou a porta informada pelo Azure) |
 | `POSTGRES_SSLMODE` | `require` |
 
-Como alternativa aos campos `POSTGRES_*`, use `DATABASE_URL` com a conexão
-PostgreSQL completa e caracteres especiais escapados. A conexão exige TLS.
-`RENDER_EXTERNAL_HOSTNAME`, fornecido pelo Render, configura o domínio permitido.
-Domínios próprios adicionais podem ser definidos em `DJANGO_ALLOWED_HOSTS`,
-separados por vírgula.
+Preencha os campos `POSTGRES_*` ou use `DATABASE_URL` com a conexão PostgreSQL
+completa e caracteres especiais escapados. O perfil Render aceita a URL sem
+exigir os campos separados; se ambas as formas estiverem presentes, a URL tem
+precedência. A conexão exige TLS. O hostname fornecido pelo Render é permitido
+automaticamente; use `DJANGO_ALLOWED_HOSTS` para outros hosts, sem protocolo.
 
 O arquivo `.python-version` seleciona Python 3.13 com o patch disponível no
 Render. Se houver uma variável `PYTHON_VERSION` no painel, ela tem precedência
