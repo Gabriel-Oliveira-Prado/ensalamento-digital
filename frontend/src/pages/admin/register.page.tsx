@@ -35,15 +35,25 @@ const entities: EntityConfig[] = [
         fields: [{ name: "nome", label: "Nome" }],
     },
     {
+        key: "cursos",
+        label: "Cursos",
+        endpoint: "./cursos",
+        fields: [
+            { name: "nome", label: "Nome" },
+            { name: "sigla", label: "Sigla" },
+            { name: "area", label: "Área" },
+        ],
+    },
+    {
         key: "disciplinas",
         label: "Disciplinas",
-        endpoint: "/ensalamento/disciplinas/",
+        endpoint: "./disciplinas",
         fields: [{ name: "nome", label: "Nome" }],
     },
     {
         key: "turmas",
         label: "Turmas",
-        endpoint: "/ensalamento/turmas/",
+        endpoint: "./turmas",
         fields: [
             { name: "qtd_aluno", label: "Quantidade de alunos", type: "number" },
             { name: "ano", label: "Ano", type: "number" },
@@ -51,9 +61,18 @@ const entities: EntityConfig[] = [
         ],
     },
     {
+        key: "professores",
+        label: "Professores",
+        endpoint: "./professores",
+        fields: [
+            { name: "nome", label: "Nome" },
+            { name: "email", label: "E-mail" },
+        ],
+    },
+    {
         key: "horarios",
         label: "Horários",
-        endpoint: "/ensalamento/horarios/",
+        endpoint: "./horarios",
         fields: [
             { name: "dia", label: "Dia", type: "date" },
             { name: "hora_inicio", label: "Início", type: "time" },
@@ -82,15 +101,19 @@ export function RegisterPage() {
         setSelectedKey(item.key);
     };
 
-    if (!location.pathname.split("/")[3]) {
+    const currentSegment = location.pathname.split("/")[3];
+
+    if (!currentSegment) {
         return <Navigate to="./salas" />;
     }
+
+    const activeKey = entities.some((entity) => entity.key === currentSegment) ? currentSegment : selectedKey;
 
     return (
         <div className="flex-1 flex-col">
             <ButtonGroup className="flex *:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-none!">
                 {entities.map((item) => {
-                    const isActive = selectedKey === item.key;
+                    const isActive = activeKey === item.key;
                     return (
                         <Link
                             key={item.key}
