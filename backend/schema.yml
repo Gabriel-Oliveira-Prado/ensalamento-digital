@@ -3163,13 +3163,7 @@ components:
         nome:
           type: string
           readOnly: true
-        email:
-          type: string
-          format: email
-          readOnly: true
-          nullable: true
       required:
-      - email
       - id
       - nome
     Recurso:
@@ -3670,12 +3664,7 @@ components:
         nome:
           type: string
           readOnly: true
-        email:
-          type: string
-          format: email
-          readOnly: true
       required:
-      - email
       - id
       - nome
     UsuarioTipoEnum:
