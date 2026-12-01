@@ -335,8 +335,8 @@ class PostgreSQLIntegrityTests(DadosSchema, TransactionTestCase):
 class DemoTests(TestCase):
     def test_demo_reproduzivel_sem_apagar_dados(self):
         call_command("carregar_demo", stdout=StringIO())
-        self.assertEqual(Alocacao.objects.count(), 6)
-        self.assertEqual(Professor.objects.count(), 2)
+        self.assertEqual(Alocacao.objects.count(), 18)
+        self.assertEqual(Professor.objects.count(), 9)
         with self.assertRaises(CommandError):
             call_command("carregar_demo", stdout=StringIO())
-        self.assertEqual(Alocacao.objects.count(), 6)
+        self.assertEqual(Alocacao.objects.count(), 18)
