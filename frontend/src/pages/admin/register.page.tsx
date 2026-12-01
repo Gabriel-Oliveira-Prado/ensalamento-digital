@@ -47,13 +47,13 @@ const entities: EntityConfig[] = [
     {
         key: "disciplinas",
         label: "Disciplinas",
-        endpoint: "/ensalamento/disciplinas/",
+        endpoint: "./disciplinas",
         fields: [{ name: "nome", label: "Nome" }],
     },
     {
         key: "turmas",
         label: "Turmas",
-        endpoint: "/ensalamento/turmas/",
+        endpoint: "./turmas",
         fields: [
             { name: "qtd_aluno", label: "Quantidade de alunos", type: "number" },
             { name: "ano", label: "Ano", type: "number" },
@@ -61,9 +61,18 @@ const entities: EntityConfig[] = [
         ],
     },
     {
+        key: "professores",
+        label: "Professores",
+        endpoint: "./professores",
+        fields: [
+            { name: "nome", label: "Nome" },
+            { name: "email", label: "E-mail" },
+        ],
+    },
+    {
         key: "horarios",
         label: "Horários",
-        endpoint: "/ensalamento/horarios/",
+        endpoint: "./horarios",
         fields: [
             { name: "dia", label: "Dia", type: "date" },
             { name: "hora_inicio", label: "Início", type: "time" },
