@@ -1,6 +1,6 @@
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type Turno = "Manhã" | "Tarde" | "Noite";
 
@@ -12,6 +12,8 @@ export interface Turma {
     qtd_aluno: number | null;
     grupo: number;
 }
+
+export type CreateTurmaPayload = Omit<Turma, "id">;
 
 export function useTurmas() {
     const access = useAuthStore((s) => s.access);
@@ -25,5 +27,19 @@ export function useTurmas() {
         staleTime: 1000 * 60,
         refetchOnWindowFocus: true,
         enabled: !!access,
+    });
+}
+
+export function useCreateTurma() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (payload: CreateTurmaPayload) => {
+            const res = await api.post<Turma>("/ensalamento/turmas/", payload);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["turmas"] });
+        },
     });
 }

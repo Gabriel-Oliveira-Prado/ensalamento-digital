@@ -53,7 +53,7 @@ const entities: EntityConfig[] = [
     {
         key: "turmas",
         label: "Turmas",
-        endpoint: "/ensalamento/turmas/",
+        endpoint: "./turmas",
         fields: [
             { name: "qtd_aluno", label: "Quantidade de alunos", type: "number" },
             { name: "ano", label: "Ano", type: "number" },
