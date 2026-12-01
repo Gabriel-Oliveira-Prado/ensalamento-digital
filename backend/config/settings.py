@@ -18,8 +18,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def csv_env(name, default=""):
+    return [value.strip() for value in os.environ.get(name, default).split(",") if value.strip()]
+
+
 # Security
-DEBUG = os.environ.get("DJANGO_DEBUG", "False").strip().lower() in {
+IS_RENDER_SETTINGS = os.environ.get("DJANGO_SETTINGS_MODULE") == "config.render_settings"
+DEBUG = not IS_RENDER_SETTINGS and os.environ.get("DJANGO_DEBUG", "False").strip().lower() in {
     "1",
     "true",
     "yes",
@@ -34,11 +39,11 @@ if not SECRET_KEY:
         )
     SECRET_KEY = "django-insecure-local-development-only"
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
-    if host.strip()
-]
+ALLOWED_HOSTS = csv_env("DJANGO_ALLOWED_HOSTS")
+if IS_RENDER_SETTINGS:
+    render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if render_hostname and render_hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(render_hostname)
 if not ALLOWED_HOSTS:
     if not DEBUG:
         raise ImproperlyConfigured(
@@ -83,7 +88,9 @@ MIDDLEWARE = [
 CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^https?://localhost:\d+$",
     r"^https?://127\.0\.0\.1:\d+$",
-]
+] if DEBUG else []
+CORS_ALLOWED_ORIGINS = csv_env("CORS_ALLOWED_ORIGINS")
+CSRF_TRUSTED_ORIGINS = csv_env("CSRF_TRUSTED_ORIGINS")
 
 ROOT_URLCONF = "config.urls"
 
@@ -111,6 +118,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 # PostgreSQL is the project default. SQLite remains available only when
 # DATABASE_ENGINE=sqlite is explicitly set, which is useful for quick tests.
 DATABASE_ENGINE = os.environ.get("DATABASE_ENGINE", "postgresql").lower()
+USE_RENDER_DATABASE_URL = IS_RENDER_SETTINGS and bool(os.environ.get("DATABASE_URL"))
 
 if not DEBUG:
     if DATABASE_ENGINE not in {"postgres", "postgresql"}:
@@ -127,7 +135,7 @@ if not DEBUG:
     missing_database_settings = [
         setting
         for setting in required_database_settings
-        if not os.environ.get(setting)
+        if not USE_RENDER_DATABASE_URL and not os.environ.get(setting)
     ]
     if missing_database_settings:
         raise ImproperlyConfigured(
@@ -135,7 +143,17 @@ if not DEBUG:
             + ", ".join(missing_database_settings)
         )
 
-if DATABASE_ENGINE == "sqlite":
+if USE_RENDER_DATABASE_URL:
+    import dj_database_url
+
+    DATABASES = {
+        "default": dj_database_url.config(
+            conn_max_age=60,
+            conn_health_checks=True,
+            ssl_require=True,
+        )
+    }
+elif DATABASE_ENGINE == "sqlite":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
