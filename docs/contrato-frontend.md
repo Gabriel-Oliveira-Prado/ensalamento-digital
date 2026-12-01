@@ -84,7 +84,8 @@ O Swagger separa schemas de entrada (sufixo `Request`, com IDs) e saída (com
 objetos). Essa separação também remove campos somente de escrita dos schemas
 de resposta; não altera o comportamento dos outros endpoints.
 
-No frontend atual, a tabela de salas já lê `recurso.nome` diretamente. O painel
+No frontend atual, a tabela de salas já lê `recurso.nome` diretamente, e a aba de
+recursos conta as salas usando `recurso.id` dos objetos retornados. O painel
 da TV continua compatível. Grade, solicitações e histórico ainda contêm dados
 fixos ou estrutura inicial: a expansão prepara o contrato, mas não implementa
 a integração dessas telas. As abas de disciplinas/turmas ainda precisam das
@@ -118,7 +119,7 @@ POST /api/ensalamento/alocacoes/{id}/trocar/:
 
 Informar pelo menos sala ou horario e uma mudança efetiva. sala:null remove a sala atual. Resposta: objetos alocacao e historico.
 
-GET /api/ensalamento/historico/?alocacao=1 retorna registros com id, data_alteracao, motivo, alocacao, solicitacao_troca, usuario, sala_anterior e sala_nova, além dos campos de apresentação sala e disciplina. Estes últimos refletem a alocação atual; os IDs sala_anterior/sala_nova preservam a troca registrada.
+GET /api/ensalamento/historico/?alocacao=1 retorna registros com id, data_alteracao, motivo, alocacao, solicitacao_troca, usuario, sala_anterior e sala_nova, além dos campos de apresentação sala e disciplina. Estes últimos refletem a alocação atual; os objetos sala_anterior/sala_nova identificam as salas da troca registrada e podem ser nulos.
 
 ## Painel e consultas do professor
 
