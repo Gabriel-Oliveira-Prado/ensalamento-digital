@@ -1,106 +1,95 @@
+import { groupLabel, historyKey, list, type Allocation, type Named } from "@/services/allocations";
 import { usePageHeaderStore } from "@/stores/header.store";
-import { ArrowRight, ChevronDown } from "lucide-react";
-import { useEffect } from "react";
-import "../../assets/styles/history.css"; //<<< css está aqui!!!
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import "../../assets/styles/history.css";
+
+type History = {
+    id: number;
+    data_alteracao: string;
+    motivo: string;
+    realizado_por: Named | null;
+    sala_anterior: Named | null;
+    sala_nova: Named | null;
+    alocacao: Allocation;
+};
 
 export function HistoryPage() {
     const setPageHeader = usePageHeaderStore((s) => s.setPageHeader);
     const resetPageHeader = usePageHeaderStore((s) => s.resetPageHeader);
+    const [search, setSearch] = useState("");
+    const query = useQuery({
+        queryKey: historyKey,
+        queryFn: ({ signal }) => list<History>("historico", signal),
+    });
 
     useEffect(() => {
         setPageHeader({
             shortTitle: "Histórico",
             shortDescription: "Consulte o histórico de alterações.",
-            spanDescription: "Acompanhe as alterações realizadas nas salas, horários e alocações",
         });
-
-        return () => {
-            resetPageHeader();
-        };
+        return () => resetPageHeader();
     }, [setPageHeader, resetPageHeader]);
+
+    const entries = (query.data ?? []).filter((item) => {
+        const { disciplina, professor, turma } = item.alocacao;
+        return [
+            disciplina.nome,
+            professor.nome,
+            turma && groupLabel(turma),
+            item.sala_anterior?.nome,
+            item.sala_nova?.nome,
+            item.realizado_por?.nome,
+            item.motivo,
+        ]
+            .join(" ")
+            .toLocaleLowerCase("pt-BR")
+            .includes(search.trim().toLocaleLowerCase("pt-BR"));
+    });
     return (
-        <div className="historyMain">
+        <div className="historyMain overflow-x-auto">
             <div className="filtering">
-                <input name="search" placeholder="Busque por turma, professor, ou sala." type="text" id="busca" />
-
-                <div className="filter">
-                    Período: 30 dias <ChevronDown className="chevron" />
-                </div>
-                <div className="filter">
-                    Alterado por: todos <ChevronDown className="chevron" />
-                </div>
-                <div className="export">Exportar CSV</div>
+                <input
+                    id="busca"
+                    aria-label="Buscar histórico"
+                    placeholder="Busque por turma, professor ou sala"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                />
             </div>
-
-            <table className="historyTable">
-                <tr>
-                    <th>Data e hora</th>
-                    <th>Turma</th>
-                    <th>Troca</th>
-                    <th>Professor</th>
-                    <th>Alteração</th>
-                    <th>Motivo</th>
-                    <th>Aviso</th>
-                </tr>
-                <tr>
-                    <td>
-                        <b>10/10 | 20:20</b>
-                    </td>
-                    <td>Cadeira, Curso</td>
-                    <td>
-                        <div className="salas">
-                            <div className="sala1">sala1</div>
-                            <ArrowRight />
-                            <div className="sala2">sala2</div>
-                        </div>
-                    </td>
-                    <td>Fulano</td>
-                    <td>Ciclano</td>
-                    <td>isso e aquilo</td>
-                    <td>enviado/não enviado</td>
-                </tr>
-                <tr>
-                    <td>
-                        <b>10/10 | 20:20</b>
-                    </td>
-                    <td>Cadeira, Curso</td>
-                    <td>
-                        <div className="salas">
-                            <div className="sala1">sala1</div>
-                            <ArrowRight className="icon" />
-                            <div className="sala2">sala2</div>
-                        </div>
-                    </td>
-                    <td>Fulano</td>
-                    <td>Ciclano</td>
-                    <td>isso e aquilo</td>
-                    <td>enviado/não enviado</td>
-                </tr>
-                <tr>
-                    <td>
-                        <b>10/10 | 20:20</b>
-                    </td>
-                    <td>Cadeira, Curso</td>
-                    <td>
-                        <div className="salas">
-                            <div className="sala1">sala1</div>
-                            <ArrowRight />
-                            <div className="sala2">sala2</div>
-                        </div>
-                    </td>
-                    <td>Fulano</td>
-                    <td>Ciclano</td>
-                    <td>isso e aquilo</td>
-                    <td>enviado/não enviado</td>
-                </tr>
-            </table>
-
-            <div className="pageChange">
-                <button>Anterior</button>
-                <button>Próximo</button>
-            </div>
-
-            <p className="count"> Mostrando 3 de 12 </p>
+            {query.isPending && <p role="status">Carregando histórico…</p>}
+            {query.isError && (
+                <button onClick={() => void query.refetch()}>Falha ao carregar histórico. Tentar novamente</button>
+            )}
+            {query.data && entries.length === 0 && <p>Nenhuma alteração encontrada.</p>}
+            {entries.length > 0 && (
+                <table className="historyTable">
+                    <thead>
+                        <tr>
+                            <th>Data e hora</th>
+                            <th>Disciplina</th>
+                            <th>Professor</th>
+                            <th>Sala anterior</th>
+                            <th>Sala nova</th>
+                            <th>Alterado por</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {entries.map((item) => (
+                            <tr key={item.id}>
+                                <td>{new Date(item.data_alteracao).toLocaleString("pt-BR")}</td>
+                                <td>{item.alocacao.disciplina.nome}</td>
+                                <td>{item.alocacao.professor.nome}</td>
+                                <td>{item.sala_anterior?.nome ?? "Sem sala"}</td>
+                                <td>{item.sala_nova?.nome ?? "Sem sala"}</td>
+                                <td>{item.realizado_por?.nome ?? "—"}</td>
+                                <td>{item.motivo}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
         </div>
     );
 }

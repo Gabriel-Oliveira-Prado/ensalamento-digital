@@ -1,5 +1,18 @@
 # 🏫 Sistema de Ensalamento - UNINASSAU
 
+## Conexão com a API Django
+
+Copie `.env.example` para `.env` e defina `EXPO_PUBLIC_API_URL` com a URL
+da API, incluindo `/api`. Em um aparelho físico, use um endereço acessível
+pela rede do aparelho. Em produção, use a URL HTTPS do backend publicado.
+
+Execute `npm ci` e `npm start`. Entre com um usuário Django com perfil
+`PROFESSOR` vinculado a um cadastro de professor. As contas de demonstração
+podem ser criadas em um ambiente local com `python manage.py criar_usuarios_teste`.
+Login, aulas, salas livres, solicitações e avisos usam essa API. Os tokens
+ficam em memória durante a sessão. As variáveis Supabase são opcionais e
+servem somente às telas existentes de recuperação de senha.
+
 ![Mobile App](https://img.shields.io/badge/Plataforma-Mobile-blue?style=for-the-badge)
 ![UNINASSAU](https://img.shields.io/badge/Projeto-Acad%C3%Aamico-orange?style=for-the-badge)
 

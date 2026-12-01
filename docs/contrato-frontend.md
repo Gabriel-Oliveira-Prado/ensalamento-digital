@@ -12,37 +12,35 @@ mais recentes que a versão publicada.
 - [ ] Atualizar os cadastros e tipos TypeScript conforme a tabela abaixo. Usar o Swagger publicado e atualizado, não o formato antigo do mock.
 - [ ] Incluir cadastro de cursos e semestres, além de professores e coordenadores. Matrícula agora é atributo do usuário, não do professor.
 - [ ] Incorporar bloco no formulário de Sala. Não criar CRUD independente de Bloco.
-- [ ] Substituir os dados fixos de home.calendar.tsx por alocações da API e implementar Nova Alocação. Os filtros atuais de curso/bloco/semestre ainda são estáticos.
-- [ ] Montar a grade com dia_semana e semestre da alocação. Não enviar a antiga data dia nem semestre no cadastro de Turma.
+- [x] Consultar as alocações da API na grade, criar alocações e filtrar por curso, bloco e semestre.
+- [x] Montar a grade com `dia_semana` e semestre da alocação.
 - [ ] Implementar associações sala–recurso, disciplina–recurso e sala–curso.
-- [ ] Tratar HTTP 409 mostrando erro/detalhe retornados pela API. Mostrar também aviso_capacidade quando houver.
-- [ ] Suportar sala e turma nulas, sem quebrar cards, formulários ou filtros. Exibir “Sem sala” / “Sem turma”. Quantidade de alunos também pode não estar informada.
-- [ ] Trocar sala/horário pela rota específica, sempre com motivo. Não usar PATCH de Alocação para essa troca. Um Horário em uso não pode ser editado pela API: criar outro e selecionar na troca.
-- [ ] Integrar a tela de Histórico, removendo linhas fixas; usar autor e salas anterior/nova. O histórico ainda não tem snapshots dos horários anterior/novo.
-- [ ] Implementar o painel da TV consumindo o endpoint público, com atualização periódica, estados carregando/vazio/erro e último resultado em caso de falha.
+- [x] Mostrar o detalhe de conflitos HTTP 409 e o aviso de capacidade quando a API o retornar.
+- [x] Suportar alocações com sala ou turma nulas na grade e nos formulários.
+- [x] Trocar sala e horário pela rota específica, com motivo.
+- [x] Exibir o histórico da API com autor e salas anterior e nova.
+- [x] Consultar o endpoint público a partir do painel da TV.
 - [x] Exigir sessão para acessar telas administrativas.
-- [ ] Restringir a navegação administrativa por perfil. O backend já aplica as permissões. O login JWT retorna tokens e o frontend ainda precisa obter o perfil para decidir quais telas liberar.
+- [x] Restringir a navegação administrativa a administradores e coordenadores consultando `GET /api/usuarios/me/`.
 - [ ] Validar o fluxo integrado no ambiente publicado: cadastro → alocação → conflito → troca → histórico → atualização do painel.
 
 ## Validação local da integração
 
-A validação usou a API Django local, dados fictícios em SQLite e o frontend
-executado no Edge. A execução manteve os ambientes publicados fora do teste.
+A validação usou a API Django local, dados fictícios e o frontend no Edge.
+Os serviços HTTP do mobile foram executados com a mesma API local.
 
 | Fluxo | Resultado |
 | --- | --- |
 | Autenticação e renovação JWT | Login web redirecionou para a área autenticada. Com um access token expirado, o cliente web renovou o token e repetiu a consulta. Um refresh inválido encerrou a sessão. |
-| Permissões | O acesso anônimo à área administrativa redirecionou para o login. Um professor autenticado conseguiu abrir a área administrativa, mas a API recusou o cadastro com HTTP 403 e retornou somente suas próprias alocações. |
+| Permissões | O acesso anônimo à área administrativa redireciona para o login. Professores são redirecionados para Avisos. A API recusou o cadastro de um professor com HTTP 403 e retornou somente as alocações dele. |
 | Cadastros web | Os formulários de recursos e salas salvaram os registros na API e atualizaram as respectivas listagens. O cliente HTTP também cadastrou uma sala com recurso associado. |
-| Alocações | Usando o cliente HTTP do frontend, passaram a criação, a rejeição de conflito com HTTP 409, a troca de sala e a consulta ao histórico. A grade administrativa e a tela de histórico ainda usam dados locais. |
-| Painel público | A página web realizou a consulta ao painel da API sem autenticação. |
-| Mobile | Login, consultas de aulas e solicitações de troca usam Supabase. A integração desses fluxos com JWT, permissões e endpoints da API Django segue pendente. |
+| Alocações | O formulário web criou alocações. A API rejeitou conflitos e o navegador exibiu no histórico a troca aprovada pela coordenação. |
+| Painel público | O painel consultou a API sem autenticação e recebeu a sala atualizada após a aprovação. |
+| Mobile | Os serviços do app autenticaram um professor, renovaram um JWT expirado, consultaram as aulas e salas, enviaram a solicitação e acompanharam a aprovação. O aviso foi consultado e marcado como lido. |
 
-A suíte da API teve 165 testes aprovados e cinco testes exclusivos de PostgreSQL
-foram pulados. O frontend passou no lint e no build. O mobile passou no TypeScript,
-mas a execução do lint com uma configuração Expo temporária reportou oito erros
-e 19 avisos. O item de validação completa permanece aberto até que as telas web
-restantes e o mobile usem a API Django e o fluxo seja validado no ambiente publicado.
+A suíte do Django passou os 173 testes em PostgreSQL local. O fluxo integrado
+também passou contra essa base. Ainda falta executar o app em aparelho ou
+emulador Expo e repetir o fluxo no ambiente publicado após o deploy.
 
 ## Campos e rotas dos cadastros
 

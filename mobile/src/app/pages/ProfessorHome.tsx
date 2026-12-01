@@ -406,7 +406,7 @@ function CartaoAula({ aula }: { aula: Aula }) {
                             pressed && styles.cartaoPressionado
                         ]}
                         accessible
-                        accessibilityLabel={`${aula.disciplina}, das ${aula.horaInicio} às ${aula.horaFim}, sala ${aula.sala.nome}, bloco ${aula.sala.bloco}`}
+                        accessibilityLabel={`${aula.disciplina}, das ${aula.horaInicio} às ${aula.horaFim}, sala ${aula.sala?.nome ?? "Sem sala"}, bloco ${aula.sala?.bloco ?? "—"}`}
                     >
                         <View
                             style={[
@@ -427,7 +427,7 @@ function CartaoAula({ aula }: { aula: Aula }) {
                                 )}
                             </View>
                             <Text style={styles.detalheAula} numberOfLines={1}>
-                                {aula.horaInicio} – {aula.horaFim} · {aula.turma.nome}
+                                {aula.horaInicio} – {aula.horaFim} · {aula.turma?.nome ?? "Sem turma"}
                             </Text>
                         </View>
 
@@ -438,11 +438,11 @@ function CartaoAula({ aula }: { aula: Aula }) {
                                 adjustsFontSizeToFit
                                 minimumFontScale={0.6}
                             >
-                                {aula.sala.nome}
+                                {aula.sala?.nome ?? "Sem sala"}
                             </Text>
 
                             <Text style={styles.placaBloco} numberOfLines={1}>
-                                Bloco {aula.sala.bloco}
+                                Bloco {aula.sala?.bloco ?? "—"}
                             </Text>
                         </View>
                     </View>

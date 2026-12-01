@@ -6,6 +6,7 @@ from rest_framework.exceptions import (
 from rest_framework.test import APIRequestFactory
 
 from config.exceptions import custom_exception_handler
+from ensalamento.models import Professor
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -76,6 +77,29 @@ class AutenticacaoTestes(TestCase):
         self.assertEqual(resposta.status_code, status.HTTP_200_OK)
         self.assertIn("access", resposta.data)
         self.assertIn("refresh", resposta.data)
+
+    def test_perfil_exige_token(self):
+        resposta = self.client.get("/api/usuarios/me/")
+        self.assertEqual(resposta.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_perfil_retorna_apenas_dados_da_sessao(self):
+        professor = Professor.objects.create(nome="Professor vinculado", usuario=self.professor)
+        self.autenticar(self.professor)
+        resposta = self.client.get("/api/usuarios/me/")
+        self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+        self.assertEqual(resposta.data, {
+            "id": self.professor.id,
+            "nome": self.professor.nome,
+            "tipo": Usuario.TipoUsuario.PROFESSOR,
+            "professor": {"id": professor.id, "nome": professor.nome},
+        })
+
+    def test_perfil_sem_vinculo_docente(self):
+        self.autenticar(self.coordenador)
+        resposta = self.client.get("/api/usuarios/me/")
+        self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+        self.assertEqual(resposta.data["tipo"], Usuario.TipoUsuario.COORDENADOR)
+        self.assertIsNone(resposta.data["professor"])
 
     def test_login_com_senha_incorreta(self):
         resposta = self.client.post(

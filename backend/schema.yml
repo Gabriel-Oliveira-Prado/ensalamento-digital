@@ -2272,6 +2272,21 @@ paths:
                 items:
                   $ref: '#/components/schemas/Usuario'
           description: ''
+  /api/usuarios/me/:
+    get:
+      operationId: usuarios_me_retrieve
+      summary: Consulta o perfil da sessão atual
+      tags:
+      - Usuários
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerfilUsuario'
+          description: ''
 components:
   schemas:
     Alocacao:
@@ -3036,6 +3051,38 @@ components:
           maxLength: 20
         tipo:
           $ref: '#/components/schemas/UsuarioTipoEnum'
+    PerfilProfessor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+      required:
+      - id
+      - nome
+    PerfilUsuario:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 150
+        tipo:
+          $ref: '#/components/schemas/UsuarioTipoEnum'
+        professor:
+          allOf:
+          - $ref: '#/components/schemas/PerfilProfessor'
+          readOnly: true
+          nullable: true
+      required:
+      - id
+      - professor
+      - tipo
     PeriodoEnum:
       enum:
       - 1
