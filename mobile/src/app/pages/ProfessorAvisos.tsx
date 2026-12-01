@@ -25,7 +25,6 @@ const MENSAGEM_ERRO = "Não foi possível carregar os avisos.";
 
 export default function ProfessorAvisos() {
     const { professor } = useAuth();
-    const idProfessor = professor?.id;
     const [avisos, setAvisos] = useState<Aviso[]>([]);
     const [aba, setAba] = useState<Aba>("novos");
     const [carregando, setCarregando] = useState(true);
@@ -36,7 +35,7 @@ export default function ProfessorAvisos() {
     useEffect(() => {
         let ativo = true; // evita atualizar o estado se a tela já foi fechada
 
-        buscarAvisos(idProfessor)
+        buscarAvisos()
             .then((dados) => {
                 if (ativo) setAvisos(dados);
             })
@@ -50,20 +49,20 @@ export default function ProfessorAvisos() {
         return () => {
             ativo = false;
         };
-    }, [idProfessor]);
+    }, []);
 
     // Busca de novo (puxar para atualizar ou "Tentar de novo")
     const recarregar = useCallback(async () => {
         setErro(null);
         try {
-            setAvisos(await buscarAvisos(idProfessor));
+            setAvisos(await buscarAvisos());
         } catch {
             setErro(MENSAGEM_ERRO);
         } finally {
             setAtualizando(false);
             setCarregando(false);
         }
-    }, [idProfessor]);
+    }, []);
 
     const puxarParaAtualizar = () => {
         setAtualizando(true);

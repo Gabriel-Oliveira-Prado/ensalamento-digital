@@ -51,6 +51,10 @@ async function handleSubmit() {
 
   try {
     // Solicita ao Supabase o envio do e-mail de recuperação.
+    if (!supabase) {
+      Alert.alert("Recuperação indisponível", "Entre em contato com a coordenação para redefinir sua senha.");
+      return;
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(
       normalizedEmail
     );

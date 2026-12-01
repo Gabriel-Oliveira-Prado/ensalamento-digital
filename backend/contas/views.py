@@ -1,10 +1,34 @@
 from rest_framework import generics, serializers
 from rest_framework.permissions import IsAuthenticated
 from drf_spectacular.utils import extend_schema
+from ensalamento.models import Professor
 
 from .models import Usuario
 from .serializers import UsuarioSerializer
 from .permissions import PodeCadastrarUsuario, PodeVisualizarUsuario
+
+
+class PerfilProfessorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Professor
+        fields = ("id", "nome")
+
+
+class PerfilUsuarioSerializer(serializers.ModelSerializer):
+    professor = PerfilProfessorSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = Usuario
+        fields = ("id", "nome", "tipo", "professor")
+
+
+@extend_schema(tags=["Usuários"], summary="Consulta o perfil da sessão atual")
+class PerfilUsuarioView(generics.RetrieveAPIView):
+    serializer_class = PerfilUsuarioSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
 
 
 @extend_schema(
