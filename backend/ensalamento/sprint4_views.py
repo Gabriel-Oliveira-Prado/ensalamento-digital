@@ -20,14 +20,29 @@ from .models import (
     Historico,
     Horario,
     NecessitaDe,
+    Notificacao,
     Professor,
     Possui,
     Sala,
     SolicitacaoTroca,
 )
+from .fields import RelacionamentoObjetoField
+from .querysets import com_relacoes_alocacao
+from .serializers import AlocacaoSerializer, ProfessorResumoSerializer, SalaResumoSerializer
 
 
 class SolicitacaoTrocaSerializer(serializers.ModelSerializer):
+    alocacao_origem = RelacionamentoObjetoField(
+        AlocacaoSerializer, queryset=Alocacao.objects.all()
+    )
+    alocacao_destino = RelacionamentoObjetoField(
+        AlocacaoSerializer, queryset=Alocacao.objects.all(), required=False, allow_null=True
+    )
+    professor = RelacionamentoObjetoField(ProfessorResumoSerializer, read_only=True)
+    sala_desejada = RelacionamentoObjetoField(
+        SalaResumoSerializer, queryset=Sala.objects.all(), required=False
+    )
+
     class Meta:
         model = SolicitacaoTroca
         fields = [
@@ -212,10 +227,11 @@ class SolicitacaoTrocaListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         usuario = self.request.user
-        queryset = SolicitacaoTroca.objects.select_related(
-            "professor",
-            "professor__usuario",
-            "sala_desejada",
+        queryset = com_relacoes_alocacao(
+            SolicitacaoTroca.objects.select_related(
+                "professor", "professor__usuario", "sala_desejada",
+                "alocacao_origem", "alocacao_destino",
+            ),
             "alocacao_origem",
             "alocacao_destino",
         ).order_by("-id")
@@ -358,6 +374,13 @@ class SolicitacaoTrocaDecisaoView(APIView):
 
             solicitacao.status = decisao.validated_data["decisao"]
             solicitacao.save(update_fields=["status"])
+            destinatario_id = solicitacao.professor.usuario_id
+            if destinatario_id is not None:
+                Notificacao.objects.create(
+                    destinatario_id=destinatario_id,
+                    titulo=f"Solicitação {solicitacao.status.lower()}",
+                    mensagem=f"A coordenação decidiu sua solicitação de troca nº {solicitacao.pk}.",
+                )
 
         return Response(
             {

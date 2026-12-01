@@ -1,20 +1,16 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from "react";
 
 import type { Professor } from "../data/entities/professor";
-import { supabase } from "../src/app/supabase";
+import { setSession, type Tokens } from "./django";
 
-/**
- * Dados guardados enquanto o usuário está logado.
- * - userId: uuid do usuário na tabela auth.users do Supabase
- * - professor: registro do professor associado a esse usuário (id e nome)
- */
 export type SessaoUsuario = {
-    userId: string;
+    userId: number;
     professor: Professor;
+    tokens: Tokens;
 };
 
 type SessaoContextValue = {
-    userId: string | null;
+    userId: number | null;
     professor: Professor | null;
 
     iniciarSessao: (sessao: SessaoUsuario) => void;
@@ -29,10 +25,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     const [sessao, setSessao] = useState<SessaoUsuario | null>(null);
 
     
-    const iniciarSessao = useCallback((nova: SessaoUsuario) => setSessao(nova), []);
-    const encerrarSessao = useCallback(async () => {
+    const iniciarSessao = useCallback((nova: SessaoUsuario) => {
+        setSession(nova.tokens, () => setSessao(null));
+        setSessao(nova);
+    }, []);
+    const encerrarSessao = useCallback(() => {
+        setSession();
         setSessao(null);
-        await supabase.auth.signOut();
     }, []);
 
     

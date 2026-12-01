@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuthStore } from "@/stores/auth.store";
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 
 import serEduLogo from "@/assets/ser_educacional.png";
 import { InputText } from "@/components/input.text";
@@ -18,14 +18,16 @@ interface Login {
 }
 
 export function LoginPage() {
+    const { state } = useLocation();
     const token = useAuthStore((s) => s.access);
 
     const form = useForm<Login>({
         mode: "onChange",
+        defaultValues: { email: "", password: "" },
     });
 
     if (token) {
-        return <Navigate to={"/admin"} replace />;
+        return <Navigate to={state?.abrirAvisos ? "/avisos" : "/admin"} replace />;
     }
 
     return (

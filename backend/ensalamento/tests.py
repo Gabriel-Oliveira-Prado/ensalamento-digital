@@ -1,7 +1,16 @@
+import base64
+import json
+import os
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
+
+from unittest import skip
 
 from contas.models import Usuario
 from .models import (
@@ -1046,6 +1055,7 @@ class RelacionamentoRecursosTests(TestCase):
             ).exists()
         )
 class AlocacaoCrudTests(TestCase):
+
     def setUp(self):
         self.client = APIClient()
 
@@ -1503,7 +1513,481 @@ class AlocacaoCrudTests(TestCase):
             ).exists()
         )
 
+    def test_alocacao_com_capacidade_insuficiente_gera_aviso(self):
+        self.client.force_authenticate(user=self.admin)
 
+        self.turma.qtd_aluno = 50
+        self.turma.save(update_fields=["qtd_aluno"])
+
+        resposta = self.client.get(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/"
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.assertEqual(
+            resposta.data["aviso_capacidade"],
+            "A quantidade de alunos da turma é maior "
+            "que a capacidade da sala.",
+        )
+
+    def test_alocacao_com_capacidade_suficiente_nao_gera_aviso(self):
+        self.client.force_authenticate(user=self.admin)
+
+        resposta = self.client.get(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/"
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.assertIsNone(
+            resposta.data["aviso_capacidade"]
+        ) 
+
+    def test_alocacao_com_capacidade_no_limite_nao_gera_aviso(self):
+        self.client.force_authenticate(user=self.admin)
+
+        self.turma.qtd_aluno = 40
+        self.turma.save(update_fields=["qtd_aluno"])
+
+        resposta = self.client.get(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/"
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.assertIsNone(
+            resposta.data["aviso_capacidade"]
+        )
+
+    def test_criar_alocacao_acima_da_capacidade_com_aviso(self):
+        self.client.force_authenticate(user=self.admin)
+
+        self.turma.qtd_aluno = 50
+        self.turma.save(update_fields=["qtd_aluno"])
+
+        novo_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+
+        dados = self.dados_alocacao()
+        dados["horario"] = novo_horario.id
+
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            dados,
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        self.assertEqual(
+            resposta.data["aviso_capacidade"],
+            "A quantidade de alunos da turma é maior "
+            "que a capacidade da sala.",
+        )
+
+        self.assertTrue(
+            Alocacao.objects.filter(
+                pk=resposta.data["id"]
+            ).exists()
+        )
+
+    def test_alocacao_com_recursos_insuficientes_e_rejeitada(self):
+        self.client.force_authenticate(user=self.admin)
+
+        recurso = Recurso.objects.create(
+            nome="Projetor"
+        )
+
+        NecessitaDe.objects.create(
+            disciplina=self.disciplina,
+            recurso=recurso,
+        )
+
+        novo_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+
+        dados = self.dados_alocacao()
+        dados["horario"] = novo_horario.id
+
+        quantidade_anterior = Alocacao.objects.count()
+
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            dados,
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+        self.assertIn("Projetor", str(resposta.data))
+
+        self.assertEqual(
+            Alocacao.objects.count(),
+            quantidade_anterior,
+        )
+
+    def test_alocacao_com_recursos_suficientes_e_permitida(self):
+        self.client.force_authenticate(user=self.admin)
+
+        recurso = Recurso.objects.create(
+            nome="Projetor"
+        )
+
+        NecessitaDe.objects.create(
+            disciplina=self.disciplina,
+            recurso=recurso,
+        )
+
+        Possui.objects.create(
+            sala=self.sala,
+            recurso=recurso,
+        )
+
+        novo_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+
+        dados = self.dados_alocacao()
+        dados["horario"] = novo_horario.id
+
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            dados,
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_201_CREATED,
+            resposta.data,
+        )
+
+        self.assertTrue(
+            Alocacao.objects.filter(
+                pk=resposta.data["id"]
+            ).exists()
+        )
+
+    def test_alocacao_com_recursos_parciais_e_rejeitada(self):
+        self.client.force_authenticate(user=self.admin)
+
+        projetor = Recurso.objects.create(nome="Projetor")
+        computador = Recurso.objects.create(nome="Computador")
+
+        NecessitaDe.objects.create(
+            disciplina=self.disciplina,
+            recurso=projetor,
+        )
+
+        NecessitaDe.objects.create(
+            disciplina=self.disciplina,
+            recurso=computador,
+        )
+
+        Possui.objects.create(
+            sala=self.sala,
+            recurso=projetor,
+        )
+
+        novo_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+
+        dados = self.dados_alocacao()
+        dados["horario"] = novo_horario.id
+
+        quantidade_anterior = Alocacao.objects.count()
+
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            dados,
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+            resposta.data,
+        )
+
+        self.assertIn("Computador", str(resposta.data))
+        self.assertNotIn("Projetor", str(resposta.data))
+
+        self.assertEqual(
+            Alocacao.objects.count(),
+            quantidade_anterior,
+        )
+        
+    def test_nao_pode_criar_alocacao_em_sala_inativa(self):
+        self.client.force_authenticate(user=self.admin)
+
+        self.sala.ativa = False
+        self.sala.save(update_fields=["ativa"])
+
+        novo_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+
+        dados = self.dados_alocacao()
+        dados["horario"] = novo_horario.id
+
+        quantidade_anterior = Alocacao.objects.count()
+
+        resposta = self.client.post(
+            "/api/ensalamento/alocacoes/",
+            dados,
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+            resposta.data,
+        )
+
+        self.assertEqual(
+            Alocacao.objects.count(),
+            quantidade_anterior,
+        )
+
+    def test_alteracao_de_horario_deve_usar_rota_de_troca(self):
+        self.client.force_authenticate(user=self.admin)
+
+        novo_horario = Horario.objects.create(
+            dia_semana=6,
+            hora_inicio="08:00:00",
+            hora_fim="10:00:00",
+            turno="Manhã",
+        )
+
+        horario_original = self.alocacao.horario_id
+
+        resposta = self.client.patch(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/",
+            {"horario": novo_horario.id},
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+            resposta.data,
+        )
+
+        self.alocacao.refresh_from_db()
+
+        self.assertEqual(
+            self.alocacao.horario_id,
+            horario_original,
+        )
+
+    def test_atualizacao_com_conflito_de_professor_e_rejeitada(self):
+        self.client.force_authenticate(user=self.admin)
+
+        outro_professor = Professor.objects.create(
+            nome="Outro Professor",
+            email="outro-professor@teste.com",
+        )
+
+        outra_sala = Sala.objects.create(
+            nome="B205",
+            capacidade=40,
+            tipo="Sala de aula",
+            andar="1",
+        )
+
+        outra_turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=2,
+            turno="Manhã",
+            qtd_aluno=25,
+        )
+
+        outra_alocacao = Alocacao.objects.create(
+            horario=self.horario,
+            professor=outro_professor,
+            sala=outra_sala,
+            turma=outra_turma,
+            disciplina=self.disciplina,
+            semestre=self.semestre,
+            coordenador=self.coordenador,
+        )
+
+        resposta = self.client.patch(
+            f"/api/ensalamento/alocacoes/{outra_alocacao.id}/",
+            {"professor": self.professor.id},
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_409_CONFLICT,
+            resposta.data,
+        )
+
+        outra_alocacao.refresh_from_db()
+
+        self.assertEqual(
+            outra_alocacao.professor_id,
+            outro_professor.id,
+        )
+
+    def test_atualizacao_com_conflito_de_turma_e_rejeitada(self):
+        self.client.force_authenticate(user=self.admin)
+
+        outro_professor = Professor.objects.create(
+            nome="Outro Professor",
+            email="outro-professor@teste.com",
+        )
+
+        outra_sala = Sala.objects.create(
+            nome="B205",
+            capacidade=40,
+            tipo="Sala de aula",
+            andar="1",
+        )
+
+        outra_turma = Turma.objects.create(
+            curso=self.curso,
+            periodo=2,
+            turno="Manhã",
+            qtd_aluno=25,
+        )
+
+        outra_alocacao = Alocacao.objects.create(
+            horario=self.horario,
+            professor=outro_professor,
+            sala=outra_sala,
+            turma=outra_turma,
+            disciplina=self.disciplina,
+            semestre=self.semestre,
+            coordenador=self.coordenador,
+        )
+
+        resposta = self.client.patch(
+            f"/api/ensalamento/alocacoes/{outra_alocacao.id}/",
+            {"turma": self.turma.id},
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_409_CONFLICT,
+            resposta.data,
+        )
+
+        outra_alocacao.refresh_from_db()
+
+        self.assertEqual(
+            outra_alocacao.turma_id,
+            outra_turma.id,
+        )
+
+    def test_nao_pode_trocar_alocacao_para_sala_inativa(self):
+        self.client.force_authenticate(user=self.admin)
+
+        sala_inativa = Sala.objects.create(
+            nome="B206",
+            capacidade=40,
+            tipo="Sala de aula",
+            andar="1",
+            ativa=False,
+        )
+
+        sala_original = self.alocacao.sala_id
+
+        resposta = self.client.post(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/",
+            {
+                "sala": sala_inativa.id,
+                "motivo": "Troca de sala para teste",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_400_BAD_REQUEST,
+            resposta.data,
+        )
+
+        self.alocacao.refresh_from_db()
+
+        self.assertEqual(
+            self.alocacao.sala_id,
+            sala_original,
+        )
+
+    def test_pode_trocar_alocacao_de_sala_inativa_para_ativa(self):
+        self.client.force_authenticate(user=self.admin)
+
+        self.sala.ativa = False
+        self.sala.save(update_fields=["ativa"])
+
+        sala_ativa = Sala.objects.create(
+            nome="B207",
+            capacidade=40,
+            tipo="Sala de aula",
+            andar="1",
+            ativa=True,
+        )
+
+        resposta = self.client.post(
+            f"/api/ensalamento/alocacoes/{self.alocacao.id}/trocar/",
+            {
+                "sala": sala_ativa.id,
+                "motivo": "Sala original desativada",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            resposta.status_code,
+            status.HTTP_200_OK,
+            resposta.data,
+        )
+
+        self.alocacao.refresh_from_db()
+
+        self.assertEqual(
+            self.alocacao.sala_id,
+            sala_ativa.id,
+        )
+
+# FIM
 class TrocaHistoricoPainelTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -1604,6 +2088,69 @@ class TrocaHistoricoPainelTests(TestCase):
             self.alocacao.historico.first().motivo,
             "Ar-condicionado quebrado",
         )
+
+    def test_aviso_da_troca_e_privado_e_pode_ser_marcado_como_lido(self):
+        endpoint = "https://fcm.googleapis.com/fcm/send/inscricao-teste"
+        chave = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+            Encoding.X962, PublicFormat.UncompressedPoint
+        )
+        inscricao = {
+            "endpoint": endpoint,
+            "keys": {
+                "p256dh": base64.urlsafe_b64encode(chave).decode().rstrip("="),
+                "auth": base64.urlsafe_b64encode(b"0" * 16).decode().rstrip("="),
+            },
+        }
+        url = "/api/ensalamento/web-push/inscricoes/"
+        self.client.force_authenticate(user=self.professor_usuario)
+        self.assertEqual(self.client.post(url, inscricao, format="json").status_code, 204)
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(self.client.post(url, inscricao, format="json").status_code, 409)
+
+        chave_vapid = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+            Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()
+        )
+        with (
+            patch.dict(os.environ, {
+                "WEB_PUSH_VAPID_PRIVATE_KEY": chave_vapid.decode(),
+                "WEB_PUSH_VAPID_SUBJECT": "mailto:infra@example.com",
+            }),
+            patch("ensalamento.services.web_push.webpush") as webpush,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            resposta = self.client.post(
+                self.url,
+                {"sala": self.sala_b.id, "motivo": "Manutencao na sala"},
+                format="json",
+            )
+            webpush.assert_not_called()
+
+        self.assertEqual(resposta.status_code, status.HTTP_200_OK)
+        aviso = self.professor_usuario.notificacoes.get()
+        webpush.assert_called_once()
+        self.assertEqual(webpush.call_args.kwargs["subscription_info"], inscricao)
+        self.assertEqual(json.loads(webpush.call_args.kwargs["data"]), {
+            "titulo": aviso.titulo,
+            "mensagem": aviso.mensagem,
+        })
+        lista_url = "/api/ensalamento/notificacoes/"
+        leitura_url = f"{lista_url}{aviso.pk}/lida/"
+        self.assertEqual(self.client.get(lista_url).json(), [])
+        self.assertEqual(
+            self.client.patch(leitura_url).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        self.client.force_authenticate(user=self.professor_usuario)
+        avisos = self.client.get(lista_url).json()
+        self.assertEqual([item["id"] for item in avisos], [aviso.pk])
+        self.assertFalse(avisos[0]["lida"])
+        self.assertEqual(
+            self.client.patch(leitura_url).status_code,
+            status.HTTP_200_OK,
+        )
+        aviso.refresh_from_db()
+        self.assertTrue(aviso.lida)
 
     def test_troca_de_horario(self):
         self.client.force_authenticate(user=self.admin)

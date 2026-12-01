@@ -86,6 +86,10 @@ async function reenviarEmail() {
 
   try {
     // Solicita ao Supabase um novo e-mail de recuperação.
+    if (!supabase) {
+      setMensagem("Entre em contato com a coordenação para redefinir sua senha.");
+      return;
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(
       emailAddress
     );
