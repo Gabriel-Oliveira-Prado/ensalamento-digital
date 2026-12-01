@@ -38,7 +38,7 @@ export function ResourcesForm() {
     const roomCountByResource = useMemo(() => {
         const counts = new Map<number, number>();
         for (const room of classrooms ?? []) {
-            for (const resourceId of new Set(room.recursos)) {
+            for (const resourceId of new Set(room.recursos.map((resource) => resource.id))) {
                 counts.set(resourceId, (counts.get(resourceId) ?? 0) + 1);
             }
         }

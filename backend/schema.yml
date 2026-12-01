@@ -21,7 +21,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginCredenciais'
+              $ref: '#/components/schemas/LoginCredenciaisRequest'
             examples:
               ProfessorDeDemonstração:
                 value:
@@ -30,10 +30,10 @@ paths:
                 summary: Professor de demonstração
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/LoginCredenciais'
+              $ref: '#/components/schemas/LoginCredenciaisRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/LoginCredenciais'
+              $ref: '#/components/schemas/LoginCredenciaisRequest'
         required: true
       responses:
         '200':
@@ -60,13 +60,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RenovarCredenciais'
+              $ref: '#/components/schemas/RenovarCredenciaisRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/RenovarCredenciais'
+              $ref: '#/components/schemas/RenovarCredenciaisRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/RenovarCredenciais'
+              $ref: '#/components/schemas/RenovarCredenciaisRequest'
         required: true
       responses:
         '200':
@@ -112,13 +112,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Alocacao'
+              $ref: '#/components/schemas/AlocacaoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Alocacao'
+              $ref: '#/components/schemas/AlocacaoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Alocacao'
+              $ref: '#/components/schemas/AlocacaoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -191,13 +191,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Alocacao'
+              $ref: '#/components/schemas/AlocacaoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Alocacao'
+              $ref: '#/components/schemas/AlocacaoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Alocacao'
+              $ref: '#/components/schemas/AlocacaoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -234,13 +234,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedAlocacao'
+              $ref: '#/components/schemas/PatchedAlocacaoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedAlocacao'
+              $ref: '#/components/schemas/PatchedAlocacaoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedAlocacao'
+              $ref: '#/components/schemas/PatchedAlocacaoRequest'
       security:
       - jwtAuth: []
       responses:
@@ -295,13 +295,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TrocaAlocacao'
+              $ref: '#/components/schemas/TrocaAlocacaoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TrocaAlocacao'
+              $ref: '#/components/schemas/TrocaAlocacaoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TrocaAlocacao'
+              $ref: '#/components/schemas/TrocaAlocacaoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -354,13 +354,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Coordenador'
+              $ref: '#/components/schemas/CoordenadorRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Coordenador'
+              $ref: '#/components/schemas/CoordenadorRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Coordenador'
+              $ref: '#/components/schemas/CoordenadorRequest'
         required: true
       security:
       - jwtAuth: []
@@ -405,13 +405,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Coordenador'
+              $ref: '#/components/schemas/CoordenadorRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Coordenador'
+              $ref: '#/components/schemas/CoordenadorRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Coordenador'
+              $ref: '#/components/schemas/CoordenadorRequest'
         required: true
       security:
       - jwtAuth: []
@@ -436,13 +436,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedCoordenador'
+              $ref: '#/components/schemas/PatchedCoordenadorRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedCoordenador'
+              $ref: '#/components/schemas/PatchedCoordenadorRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedCoordenador'
+              $ref: '#/components/schemas/PatchedCoordenadorRequest'
       security:
       - jwtAuth: []
       responses:
@@ -491,13 +491,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Curso'
+              $ref: '#/components/schemas/CursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Curso'
+              $ref: '#/components/schemas/CursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Curso'
+              $ref: '#/components/schemas/CursoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -542,13 +542,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Curso'
+              $ref: '#/components/schemas/CursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Curso'
+              $ref: '#/components/schemas/CursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Curso'
+              $ref: '#/components/schemas/CursoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -573,13 +573,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedCurso'
+              $ref: '#/components/schemas/PatchedCursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedCurso'
+              $ref: '#/components/schemas/PatchedCursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedCurso'
+              $ref: '#/components/schemas/PatchedCursoRequest'
       security:
       - jwtAuth: []
       responses:
@@ -628,13 +628,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Disciplina'
+              $ref: '#/components/schemas/DisciplinaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Disciplina'
+              $ref: '#/components/schemas/DisciplinaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Disciplina'
+              $ref: '#/components/schemas/DisciplinaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -679,13 +679,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Disciplina'
+              $ref: '#/components/schemas/DisciplinaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Disciplina'
+              $ref: '#/components/schemas/DisciplinaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Disciplina'
+              $ref: '#/components/schemas/DisciplinaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -710,13 +710,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedDisciplina'
+              $ref: '#/components/schemas/PatchedDisciplinaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedDisciplina'
+              $ref: '#/components/schemas/PatchedDisciplinaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedDisciplina'
+              $ref: '#/components/schemas/PatchedDisciplinaRequest'
       security:
       - jwtAuth: []
       responses:
@@ -751,13 +751,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DispositivoRegistro'
+              $ref: '#/components/schemas/DispositivoRegistroRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/DispositivoRegistro'
+              $ref: '#/components/schemas/DispositivoRegistroRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/DispositivoRegistro'
+              $ref: '#/components/schemas/DispositivoRegistroRequest'
         required: true
       security:
       - jwtAuth: []
@@ -823,13 +823,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Horario'
+              $ref: '#/components/schemas/HorarioRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Horario'
+              $ref: '#/components/schemas/HorarioRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Horario'
+              $ref: '#/components/schemas/HorarioRequest'
         required: true
       security:
       - jwtAuth: []
@@ -874,13 +874,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Horario'
+              $ref: '#/components/schemas/HorarioRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Horario'
+              $ref: '#/components/schemas/HorarioRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Horario'
+              $ref: '#/components/schemas/HorarioRequest'
         required: true
       security:
       - jwtAuth: []
@@ -905,13 +905,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedHorario'
+              $ref: '#/components/schemas/PatchedHorarioRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedHorario'
+              $ref: '#/components/schemas/PatchedHorarioRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedHorario'
+              $ref: '#/components/schemas/PatchedHorarioRequest'
       security:
       - jwtAuth: []
       responses:
@@ -960,13 +960,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NecessitaDe'
+              $ref: '#/components/schemas/NecessitaDeRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/NecessitaDe'
+              $ref: '#/components/schemas/NecessitaDeRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/NecessitaDe'
+              $ref: '#/components/schemas/NecessitaDeRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1113,13 +1113,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Possui'
+              $ref: '#/components/schemas/PossuiRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Possui'
+              $ref: '#/components/schemas/PossuiRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Possui'
+              $ref: '#/components/schemas/PossuiRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1199,13 +1199,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Professor'
+              $ref: '#/components/schemas/ProfessorRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Professor'
+              $ref: '#/components/schemas/ProfessorRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Professor'
+              $ref: '#/components/schemas/ProfessorRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1250,13 +1250,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Professor'
+              $ref: '#/components/schemas/ProfessorRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Professor'
+              $ref: '#/components/schemas/ProfessorRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Professor'
+              $ref: '#/components/schemas/ProfessorRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1281,13 +1281,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedProfessor'
+              $ref: '#/components/schemas/PatchedProfessorRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedProfessor'
+              $ref: '#/components/schemas/PatchedProfessorRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedProfessor'
+              $ref: '#/components/schemas/PatchedProfessorRequest'
       security:
       - jwtAuth: []
       responses:
@@ -1370,13 +1370,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Recurso'
+              $ref: '#/components/schemas/RecursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Recurso'
+              $ref: '#/components/schemas/RecursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Recurso'
+              $ref: '#/components/schemas/RecursoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1421,13 +1421,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Recurso'
+              $ref: '#/components/schemas/RecursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Recurso'
+              $ref: '#/components/schemas/RecursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Recurso'
+              $ref: '#/components/schemas/RecursoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1452,13 +1452,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedRecurso'
+              $ref: '#/components/schemas/PatchedRecursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedRecurso'
+              $ref: '#/components/schemas/PatchedRecursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedRecurso'
+              $ref: '#/components/schemas/PatchedRecursoRequest'
       security:
       - jwtAuth: []
       responses:
@@ -1507,13 +1507,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SalaCurso'
+              $ref: '#/components/schemas/SalaCursoRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/SalaCurso'
+              $ref: '#/components/schemas/SalaCursoRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/SalaCurso'
+              $ref: '#/components/schemas/SalaCursoRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1593,13 +1593,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Sala'
+              $ref: '#/components/schemas/SalaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Sala'
+              $ref: '#/components/schemas/SalaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Sala'
+              $ref: '#/components/schemas/SalaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1691,13 +1691,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Sala'
+              $ref: '#/components/schemas/SalaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Sala'
+              $ref: '#/components/schemas/SalaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Sala'
+              $ref: '#/components/schemas/SalaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1722,13 +1722,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedSala'
+              $ref: '#/components/schemas/PatchedSalaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedSala'
+              $ref: '#/components/schemas/PatchedSalaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedSala'
+              $ref: '#/components/schemas/PatchedSalaRequest'
       security:
       - jwtAuth: []
       responses:
@@ -1777,13 +1777,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Semestre'
+              $ref: '#/components/schemas/SemestreRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Semestre'
+              $ref: '#/components/schemas/SemestreRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Semestre'
+              $ref: '#/components/schemas/SemestreRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1828,13 +1828,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Semestre'
+              $ref: '#/components/schemas/SemestreRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Semestre'
+              $ref: '#/components/schemas/SemestreRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Semestre'
+              $ref: '#/components/schemas/SemestreRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1859,13 +1859,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedSemestre'
+              $ref: '#/components/schemas/PatchedSemestreRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedSemestre'
+              $ref: '#/components/schemas/PatchedSemestreRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedSemestre'
+              $ref: '#/components/schemas/PatchedSemestreRequest'
       security:
       - jwtAuth: []
       responses:
@@ -1914,13 +1914,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SolicitacaoTroca'
+              $ref: '#/components/schemas/SolicitacaoTrocaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/SolicitacaoTroca'
+              $ref: '#/components/schemas/SolicitacaoTrocaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/SolicitacaoTroca'
+              $ref: '#/components/schemas/SolicitacaoTrocaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1946,13 +1946,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DecisaoTroca'
+              $ref: '#/components/schemas/DecisaoTrocaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/DecisaoTroca'
+              $ref: '#/components/schemas/DecisaoTrocaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/DecisaoTroca'
+              $ref: '#/components/schemas/DecisaoTrocaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1987,13 +1987,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Turma'
+              $ref: '#/components/schemas/TurmaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Turma'
+              $ref: '#/components/schemas/TurmaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Turma'
+              $ref: '#/components/schemas/TurmaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -2038,13 +2038,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Turma'
+              $ref: '#/components/schemas/TurmaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Turma'
+              $ref: '#/components/schemas/TurmaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Turma'
+              $ref: '#/components/schemas/TurmaRequest'
         required: true
       security:
       - jwtAuth: []
@@ -2069,13 +2069,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedTurma'
+              $ref: '#/components/schemas/PatchedTurmaRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedTurma'
+              $ref: '#/components/schemas/PatchedTurmaRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedTurma'
+              $ref: '#/components/schemas/PatchedTurmaRequest'
       security:
       - jwtAuth: []
       responses:
@@ -2109,13 +2109,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InscricaoWebPush'
+              $ref: '#/components/schemas/InscricaoWebPushRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/InscricaoWebPush'
+              $ref: '#/components/schemas/InscricaoWebPushRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/InscricaoWebPush'
+              $ref: '#/components/schemas/InscricaoWebPushRequest'
         required: true
       security:
       - jwtAuth: []
@@ -2135,13 +2135,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Usuario'
+              $ref: '#/components/schemas/UsuarioRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Usuario'
+              $ref: '#/components/schemas/UsuarioRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Usuario'
+              $ref: '#/components/schemas/UsuarioRequest'
         required: true
       security:
       - jwtAuth: []
@@ -2189,13 +2189,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Usuario'
+              $ref: '#/components/schemas/UsuarioRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Usuario'
+              $ref: '#/components/schemas/UsuarioRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Usuario'
+              $ref: '#/components/schemas/UsuarioRequest'
         required: true
       security:
       - jwtAuth: []
@@ -2221,13 +2221,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedUsuario'
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedUsuario'
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedUsuario'
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
       security:
       - jwtAuth: []
       responses:
@@ -2281,6 +2281,40 @@ components:
           type: integer
           readOnly: true
         horario:
+          $ref: '#/components/schemas/Horario'
+        professor:
+          $ref: '#/components/schemas/ProfessorResumo'
+        sala:
+          allOf:
+          - $ref: '#/components/schemas/Sala'
+          nullable: true
+        turma:
+          allOf:
+          - $ref: '#/components/schemas/Turma'
+          nullable: true
+        disciplina:
+          $ref: '#/components/schemas/Disciplina'
+        semestre:
+          $ref: '#/components/schemas/Semestre'
+        coordenador:
+          allOf:
+          - $ref: '#/components/schemas/UsuarioResumo'
+          nullable: true
+        aviso_capacidade:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - aviso_capacidade
+      - disciplina
+      - horario
+      - id
+      - professor
+      - semestre
+    AlocacaoRequest:
+      type: object
+      properties:
+        horario:
           type: integer
         professor:
           type: integer
@@ -2297,25 +2331,21 @@ components:
         coordenador:
           type: integer
           nullable: true
-        aviso_capacidade:
-          type: string
-          nullable: true
-          readOnly: true
       required:
-      - aviso_capacidade
       - disciplina
       - horario
-      - id
       - professor
       - semestre
-    ChavesWebPush:
+    ChavesWebPushRequest:
       type: object
       properties:
         p256dh:
           type: string
+          minLength: 1
           pattern: ^[A-Za-z0-9_-]{87}$
         auth:
           type: string
+          minLength: 1
           pattern: ^[A-Za-z0-9_-]{22}$
       required:
       - auth
@@ -2340,6 +2370,18 @@ components:
       - id
       - nome
       - usuario
+    CoordenadorRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 150
+        usuario:
+          type: integer
+      required:
+      - nome
+      - usuario
     Curso:
       type: object
       properties:
@@ -2360,6 +2402,24 @@ components:
       - area
       - id
       - nome
+    CursoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 120
+        sigla:
+          type: string
+          nullable: true
+          maxLength: 15
+        area:
+          type: string
+          minLength: 1
+          maxLength: 40
+      required:
+      - area
+      - nome
     DecisaoEnum:
       enum:
       - Aprovada
@@ -2368,7 +2428,7 @@ components:
       description: |-
         * `Aprovada` - Aprovada
         * `Recusada` - Recusada
-    DecisaoTroca:
+    DecisaoTrocaRequest:
       type: object
       properties:
         decisao:
@@ -2392,9 +2452,35 @@ components:
           type: integer
           readOnly: true
         curso:
+          $ref: '#/components/schemas/Curso'
+        nome:
+          type: string
+          maxLength: 150
+        codigo:
+          type: string
+          nullable: true
+          maxLength: 20
+        carga_horaria:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        recursos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recurso'
+      required:
+      - curso
+      - id
+      - nome
+    DisciplinaRequest:
+      type: object
+      properties:
+        curso:
           type: integer
         nome:
           type: string
+          minLength: 1
           maxLength: 150
         codigo:
           type: string
@@ -2411,7 +2497,6 @@ components:
             type: integer
       required:
       - curso
-      - id
       - nome
     Dispositivo:
       type: object
@@ -2432,11 +2517,12 @@ components:
       - criado_em
       - id
       - token
-    DispositivoRegistro:
+    DispositivoRegistroRequest:
       type: object
       properties:
         token:
           type: string
+          minLength: 1
           maxLength: 255
       required:
       - token
@@ -2483,21 +2569,25 @@ components:
           readOnly: true
           nullable: true
         alocacao:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/Alocacao'
           readOnly: true
         solicitacao_troca:
           type: integer
           readOnly: true
           nullable: true
         usuario:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/UsuarioResumo'
           readOnly: true
         sala_anterior:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/SalaResumo'
           readOnly: true
           nullable: true
         sala_nova:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/SalaResumo'
           readOnly: true
           nullable: true
         sala:
@@ -2512,7 +2602,8 @@ components:
         dados_novos:
           readOnly: true
         realizado_por:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/UsuarioResumo'
           readOnly: true
       required:
       - alocacao
@@ -2552,27 +2643,50 @@ components:
       - hora_inicio
       - id
       - turno
-    InscricaoWebPush:
+    HorarioRequest:
+      type: object
+      properties:
+        dia_semana:
+          type: integer
+          maximum: 6
+          minimum: 1
+        hora_inicio:
+          type: string
+          format: time
+        hora_fim:
+          type: string
+          format: time
+        turno:
+          $ref: '#/components/schemas/TurnoEnum'
+      required:
+      - dia_semana
+      - hora_fim
+      - hora_inicio
+      - turno
+    InscricaoWebPushRequest:
       type: object
       properties:
         endpoint:
           type: string
           format: uri
+          minLength: 1
           maxLength: 1024
         keys:
-          $ref: '#/components/schemas/ChavesWebPush'
+          $ref: '#/components/schemas/ChavesWebPushRequest'
       required:
       - endpoint
       - keys
-    LoginCredenciais:
+    LoginCredenciaisRequest:
       type: object
       properties:
         email:
           type: string
           format: email
+          minLength: 1
         password:
           type: string
           writeOnly: true
+          minLength: 1
       required:
       - email
       - password
@@ -2621,6 +2735,16 @@ components:
       - semestre
       - turma
     NecessitaDe:
+      type: object
+      properties:
+        disciplina:
+          type: integer
+        recurso:
+          type: integer
+      required:
+      - disciplina
+      - recurso
+    NecessitaDeRequest:
       type: object
       properties:
         disciplina:
@@ -2708,12 +2832,9 @@ components:
       - sala
       - situacao
       - turma
-    PatchedAlocacao:
+    PatchedAlocacaoRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         horario:
           type: integer
         professor:
@@ -2731,33 +2852,21 @@ components:
         coordenador:
           type: integer
           nullable: true
-        aviso_capacidade:
-          type: string
-          nullable: true
-          readOnly: true
-    PatchedCoordenador:
+    PatchedCoordenadorRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         nome:
           type: string
+          minLength: 1
           maxLength: 150
-        email:
-          type: string
-          format: email
-          readOnly: true
         usuario:
           type: integer
-    PatchedCurso:
+    PatchedCursoRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         nome:
           type: string
+          minLength: 1
           maxLength: 120
         sigla:
           type: string
@@ -2765,17 +2874,16 @@ components:
           maxLength: 15
         area:
           type: string
+          minLength: 1
           maxLength: 40
-    PatchedDisciplina:
+    PatchedDisciplinaRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         curso:
           type: integer
         nome:
           type: string
+          minLength: 1
           maxLength: 150
         codigo:
           type: string
@@ -2790,12 +2898,9 @@ components:
           type: array
           items:
             type: integer
-    PatchedHorario:
+    PatchedHorarioRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         dia_semana:
           type: integer
           maximum: 6
@@ -2808,14 +2913,12 @@ components:
           format: time
         turno:
           $ref: '#/components/schemas/TurnoEnum'
-    PatchedProfessor:
+    PatchedProfessorRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         nome:
           type: string
+          minLength: 1
           maxLength: 150
         email:
           nullable: true
@@ -2828,23 +2931,19 @@ components:
         usuario:
           type: integer
           nullable: true
-    PatchedRecurso:
+    PatchedRecursoRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         nome:
           type: string
+          minLength: 1
           maxLength: 100
-    PatchedSala:
+    PatchedSalaRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         nome:
           type: string
+          minLength: 1
           maxLength: 80
         tipo:
           $ref: '#/components/schemas/SalaTipoEnum'
@@ -2854,6 +2953,7 @@ components:
           maxLength: 10
         andar:
           type: string
+          minLength: 1
           maxLength: 20
         capacidade:
           type: integer
@@ -2869,12 +2969,9 @@ components:
           type: array
           items:
             type: integer
-    PatchedSemestre:
+    PatchedSemestreRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         ano:
           type: integer
           maximum: 32767
@@ -2892,12 +2989,9 @@ components:
           type: string
           format: date
           nullable: true
-    PatchedTurma:
+    PatchedTurmaRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         curso:
           type: integer
         periodo:
@@ -2915,24 +3009,24 @@ components:
           type: integer
           minimum: 1
           default: 1
-    PatchedUsuario:
+    PatchedUsuarioRequest:
       type: object
       properties:
-        id:
-          type: integer
-          readOnly: true
         email:
           type: string
           format: email
+          minLength: 1
           maxLength: 254
         password:
           type: string
           writeOnly: true
+          minLength: 1
         nome:
           type: string
           maxLength: 150
         first_name:
           type: string
+          minLength: 1
         last_name:
           type: string
           writeOnly: true
@@ -2951,6 +3045,16 @@ components:
         * `1` - 1
         * `2` - 2
     Possui:
+      type: object
+      properties:
+        sala:
+          type: integer
+        recurso:
+          type: integer
+      required:
+      - recurso
+      - sala
+    PossuiRequest:
       type: object
       properties:
         sala:
@@ -2983,6 +3087,44 @@ components:
       required:
       - id
       - nome
+    ProfessorRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        usuario:
+          type: integer
+          nullable: true
+      required:
+      - nome
+    ProfessorResumo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+      required:
+      - email
+      - id
+      - nome
     Recurso:
       type: object
       properties:
@@ -2995,12 +3137,22 @@ components:
       required:
       - id
       - nome
-    RenovarCredenciais:
+    RecursoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - nome
+    RenovarCredenciaisRequest:
       type: object
       properties:
         refresh:
           type: string
           writeOnly: true
+          minLength: 1
       required:
       - refresh
     Sala:
@@ -3030,11 +3182,11 @@ components:
         cursos:
           type: array
           items:
-            type: integer
+            $ref: '#/components/schemas/Curso'
         recursos:
           type: array
           items:
-            type: integer
+            $ref: '#/components/schemas/Recurso'
       required:
       - andar
       - capacidade
@@ -3051,6 +3203,86 @@ components:
       required:
       - curso
       - sala
+    SalaCursoRequest:
+      type: object
+      properties:
+        sala:
+          type: integer
+        curso:
+          type: integer
+      required:
+      - curso
+      - sala
+    SalaRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 80
+        tipo:
+          $ref: '#/components/schemas/SalaTipoEnum'
+        bloco:
+          type: string
+          nullable: true
+          maxLength: 10
+        andar:
+          type: string
+          minLength: 1
+          maxLength: 20
+        capacidade:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        ativa:
+          type: boolean
+        cursos:
+          type: array
+          items:
+            type: integer
+        recursos:
+          type: array
+          items:
+            type: integer
+      required:
+      - andar
+      - capacidade
+      - nome
+      - tipo
+    SalaResumo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          readOnly: true
+        tipo:
+          allOf:
+          - $ref: '#/components/schemas/SalaTipoEnum'
+          readOnly: true
+        bloco:
+          type: string
+          readOnly: true
+          nullable: true
+        andar:
+          type: string
+          readOnly: true
+        capacidade:
+          type: integer
+          readOnly: true
+        ativa:
+          type: boolean
+          readOnly: true
+      required:
+      - andar
+      - ativa
+      - bloco
+      - capacidade
+      - id
+      - nome
+      - tipo
     SalaTipoEnum:
       enum:
       - Laboratório
@@ -3108,6 +3340,29 @@ components:
       - ano
       - id
       - periodo
+    SemestreRequest:
+      type: object
+      properties:
+        ano:
+          type: integer
+          maximum: 32767
+          minimum: -32768
+        periodo:
+          allOf:
+          - $ref: '#/components/schemas/PeriodoEnum'
+          minimum: -32768
+          maximum: 32767
+        data_inicio:
+          type: string
+          format: date
+          nullable: true
+        data_fim:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - ano
+      - periodo
     SituacaoEnum:
       enum:
       - agendada
@@ -3131,15 +3386,17 @@ components:
           format: date
           readOnly: true
         alocacao_origem:
-          type: integer
+          $ref: '#/components/schemas/Alocacao'
         alocacao_destino:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/Alocacao'
           nullable: true
         professor:
-          type: integer
+          allOf:
+          - $ref: '#/components/schemas/ProfessorResumo'
           readOnly: true
         sala_desejada:
-          type: integer
+          $ref: '#/components/schemas/SalaResumo'
         tipo_troca:
           $ref: '#/components/schemas/TipoTrocaEnum'
         motivo:
@@ -3155,6 +3412,25 @@ components:
       - motivo
       - professor
       - status
+      - tipo_troca
+    SolicitacaoTrocaRequest:
+      type: object
+      properties:
+        alocacao_origem:
+          type: integer
+        alocacao_destino:
+          type: integer
+          nullable: true
+        sala_desejada:
+          type: integer
+        tipo_troca:
+          $ref: '#/components/schemas/TipoTrocaEnum'
+        motivo:
+          type: string
+          minLength: 1
+      required:
+      - alocacao_origem
+      - motivo
       - tipo_troca
     StatusEnum:
       enum:
@@ -3193,7 +3469,7 @@ components:
       required:
       - access
       - refresh
-    TrocaAlocacao:
+    TrocaAlocacaoRequest:
       type: object
       properties:
         sala:
@@ -3203,6 +3479,7 @@ components:
           type: integer
         motivo:
           type: string
+          minLength: 1
           maxLength: 255
       required:
       - motivo
@@ -3227,7 +3504,7 @@ components:
           type: integer
           readOnly: true
         curso:
-          type: integer
+          $ref: '#/components/schemas/Curso'
         periodo:
           type: integer
           maximum: 12
@@ -3246,6 +3523,30 @@ components:
       required:
       - curso
       - id
+      - periodo
+      - turno
+    TurmaRequest:
+      type: object
+      properties:
+        curso:
+          type: integer
+        periodo:
+          type: integer
+          maximum: 12
+          minimum: 1
+        turno:
+          $ref: '#/components/schemas/TurnoEnum'
+        qtd_aluno:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        grupo:
+          type: integer
+          minimum: 1
+          default: 1
+      required:
+      - curso
       - periodo
       - turno
     TurnoEnum:
@@ -3268,14 +3569,39 @@ components:
           type: string
           format: email
           maxLength: 254
-        password:
-          type: string
-          writeOnly: true
         nome:
           type: string
           maxLength: 150
         first_name:
           type: string
+        matricula:
+          type: string
+          nullable: true
+          maxLength: 20
+        tipo:
+          $ref: '#/components/schemas/UsuarioTipoEnum'
+      required:
+      - email
+      - id
+      - tipo
+    UsuarioRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        nome:
+          type: string
+          maxLength: 150
+        first_name:
+          type: string
+          minLength: 1
         last_name:
           type: string
           writeOnly: true
@@ -3287,8 +3613,24 @@ components:
           $ref: '#/components/schemas/UsuarioTipoEnum'
       required:
       - email
-      - id
       - tipo
+    UsuarioResumo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+      required:
+      - email
+      - id
+      - nome
     UsuarioTipoEnum:
       enum:
       - PROFESSOR
