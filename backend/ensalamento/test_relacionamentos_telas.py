@@ -1,7 +1,7 @@
 from io import StringIO
 
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
@@ -11,6 +11,7 @@ from .models import (
 )
 
 
+@override_settings(DEBUG=True)
 class RelacionamentosTelasTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -240,6 +240,8 @@ Após aplicar as migrations no banco de desenvolvimento/homologação configurad
 python manage.py criar_usuarios_teste
 ```
 
+As credenciais abaixo são apenas para desenvolvimento isolado. Em qualquer banco compartilhado, defina e use credenciais próprias antes de executar o comando.
+
 | Perfil      | E-mail padrão                 | Senha inicial de desenvolvimento |
 | ----------- | ----------------------------- | -------------------------------- |
 | Professor   | professor.demo@example.test   | IntegracaoProf@2026!             |
@@ -249,7 +251,7 @@ São contas fictícias de integração, sem acesso de staff ou superusuário. O 
 
 Para um professor que já tem aulas, informe seu ID: `python manage.py criar_usuarios_teste --professor-id 12`. O comando recusa substituir o usuário de outro professor. O ID de usuário mostrado na saída é o que o frontend envia em `alocacao.coordenador`; ele pode ser diferente do ID do perfil Coordenador.
 
-Em um banco de domínio vazio, `python manage.py carregar_demo` cria os dados e as duas contas automaticamente. O professor de teste fica com três das seis aulas, permitindo verificar que ele não consulta as aulas do outro professor. A demonstração corresponde ao semestre 2026.2, com aulas às segundas, quartas e sextas; a consulta semanal pode ficar vazia fora desse semestre. Para o painel, um exemplo é `/api/ensalamento/painel/?data=2026-11-30`.
+Em um banco de domínio vazio, com `DEBUG=True`, `python manage.py carregar_demo` cria os dados e as duas contas automaticamente. O primeiro professor de demonstração fica com duas das 18 alocações, em aulas de segunda e quinta-feira, permitindo verificar que ele não consulta as aulas dos outros professores. A demonstração corresponde ao semestre 2026.2 e distribui aulas de segunda a sábado; a consulta semanal pode ficar vazia fora desse semestre. As salas têm capacidade suficiente e os recursos necessários para as alocações do seed. O comando é bloqueado quando `DEBUG=False`. Para o painel, um exemplo é `/api/ensalamento/painel/?data=2026-11-30`.
 
 Para um ambiente compartilhado, os responsáveis podem definir e-mails e senhas próprios nas variáveis `TEST_PROFESSOR_EMAIL`, `TEST_PROFESSOR_PASSWORD`, `TEST_COORDENADOR_EMAIL` e `TEST_COORDENADOR_PASSWORD` antes de executar o comando. Senhas não são exibidas na saída. As contas não são criadas ao iniciar o servidor nem por migrations. A execução local não cria usuários automaticamente no banco da Azure: o responsável pelo ambiente precisa executar o comando lá.
 
@@ -330,7 +332,7 @@ Endpoints (com prefixo `/api/ensalamento/`):
 
 - `GET /solicitacoes-troca/`: lista solicitações do professor autenticado; coordenação e administração visualizam todas.
 - `POST /solicitacoes-troca/`: professor cria solicitação. Campos: `alocacao_origem`, `alocacao_destino`, `tipo_troca` (`SALA`, `HORARIO` ou `AMBOS`) e `motivo`.
-- `POST /solicitacoes-troca/{id}/decisao/`: coordenação ou administração envia `{"decisao":"APROVADA"}` ou `{"decisao":"RECUSADA"}`. Uma solicitação só pode ser decidida uma vez.
+- `POST /solicitacoes-troca/{id}/decisao/`: coordenação ou administração envia `{"decisao":"Aprovada"}` ou `{"decisao":"Recusada"}`. Uma solicitação só pode ser decidida uma vez.
 - `GET /historico/`: inclui os campos `dados_anteriores`, `dados_novos` e `realizado_por`, além dos dados já existentes. Continua aceitando `?alocacao=<id>`.
 
 A aprovação valida conflitos de sala, professor e turma e os recursos exigidos pela disciplina. A alteração das alocações, os registros de histórico e a decisão são feitos na mesma transação. A recusa não altera as alocações nem cria histórico de mudança.

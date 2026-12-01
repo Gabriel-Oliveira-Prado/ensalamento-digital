@@ -7,7 +7,7 @@ from unittest import skipUnless
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError, connection, connections, transaction
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
 from contas.models import Usuario
@@ -333,10 +333,33 @@ class PostgreSQLIntegrityTests(DadosSchema, TransactionTestCase):
 
 
 class DemoTests(TestCase):
+    @override_settings(DEBUG=True)
     def test_demo_reproduzivel_sem_apagar_dados(self):
         call_command("carregar_demo", stdout=StringIO())
         self.assertEqual(Alocacao.objects.count(), 18)
         self.assertEqual(Professor.objects.count(), 9)
+        for alocacao in Alocacao.objects.select_related("disciplina", "sala", "turma"):
+            recursos_necessarios = set(
+                alocacao.disciplina.recursos_necessarios.values_list(
+                    "recurso_id", flat=True
+                )
+            )
+            recursos_disponiveis = set(
+                alocacao.sala.recursos_possuidos.values_list(
+                    "recurso_id", flat=True
+                )
+            )
+            self.assertLessEqual(recursos_necessarios, recursos_disponiveis)
+            self.assertLessEqual(
+                alocacao.turma.qtd_aluno,
+                alocacao.sala.capacidade,
+            )
         with self.assertRaises(CommandError):
             call_command("carregar_demo", stdout=StringIO())
         self.assertEqual(Alocacao.objects.count(), 18)
+
+    @override_settings(DEBUG=False, IS_RENDER_SETTINGS=False)
+    def test_seed_e_bloqueado_com_configuracao_de_producao_render(self):
+        with self.assertRaises(CommandError):
+            call_command("carregar_demo", stdout=StringIO())
+        self.assertFalse(Alocacao.objects.exists())

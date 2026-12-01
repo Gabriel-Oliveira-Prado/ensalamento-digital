@@ -14,7 +14,7 @@ Referência: `database/01_schema.sql`. Esta alteração foi preparada sem acesso
 - Coordenador permanece um model separado. O campo alocacao.coordenador aponta para o usuário do coordenador, conforme a FK do SQL.
 - Histórico registra autor e salas anterior/nova. Autorias antigas não são inferidas a partir do coordenador atual.
 
-Há diferenças deliberadas em relação ao DDL de referência: o usuário continua sendo `contas.Usuario(AbstractUser)`, com os campos e tabelas auxiliares exigidos pelo Django. A tabela chama-se usuario; password e tipo mapeiam para senha e tipo_conta. As APIs continuam recebendo password e tipo. Os IDs permanecem BigAutoField/bigint para preservar os identificadores existentes. As relações N:N mantêm id próprio e unicidade do par, para conservar as rotas por ID e o Django Admin, em vez das chaves primárias compostas do SQL. Não se deve considerar os dois DDLs byte a byte equivalentes.
+Há diferenças deliberadas em relação ao DDL de referência: o usuário customizado `contas.Usuario` herda de `AbstractBaseUser` e usa seu `UsuarioManager`; o projeto não usa `AbstractUser` nem suas tabelas auxiliares de grupos/permissões. A tabela chama-se `usuario`; `password` e `tipo` mapeiam para `senha` e `tipo_conta`, enquanto as APIs continuam recebendo `password` e `tipo`. Os IDs permanecem BigAutoField/bigint para preservar os identificadores existentes. As relações N:N usam chaves primárias compostas, como no SQL, sem coluna `id` própria. Não se deve considerar os dois DDLs byte a byte equivalentes.
 
 ## Antes de aplicar na Azure
 
@@ -40,10 +40,13 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
-(Opcional)
-python manage.py carregar_demo
+Opcional, somente em desenvolvimento com `DEBUG=True`:
 
-carregar_demo cria seis aulas, duas salas e dois professores fictícios, com recursos e cursos relacionados. Exige cadastros de domínio vazios e não apaga registros. Também cria as contas de professor e coordenação descritas no README, vinculando o primeiro professor às suas três aulas. Para criar contas em uma base de desenvolvimento já preenchida, use criar_usuarios_teste e, se necessário, --professor-id.
+```powershell
+python manage.py carregar_demo
+```
+
+O comando cria 3 cursos, 9 disciplinas, 6 turmas, 9 professores, 6 salas, 4 recursos e 18 alocações fictícias. Exige cadastros de domínio vazios e não apaga registros; é bloqueado quando `DEBUG=False`. Também cria as contas de professor e coordenação descritas no README, vinculando o primeiro professor a duas alocações. As salas alocadas têm os recursos necessários e capacidade suficiente para as turmas. Para criar contas em uma base de desenvolvimento já preenchida, use `criar_usuarios_teste` e, se necessário, `--professor-id`.
 
 ## Banco com dados na migration 0003
 

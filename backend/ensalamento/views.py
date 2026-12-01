@@ -808,9 +808,12 @@ class SalasLivresView(APIView):
             .values_list("sala_id", flat=True)
         )
 
-        salas_livres = Sala.objects.prefetch_related("cursos", "recursos").exclude(
-            id__in=salas_ocupadas
-        ).order_by("nome")
+        salas_livres = (
+            Sala.objects.filter(ativa=True)
+            .prefetch_related("cursos", "recursos")
+            .exclude(id__in=salas_ocupadas)
+            .order_by("nome")
+        )
 
         capacidade_minima = request.query_params.get(
             "capacidade_minima"

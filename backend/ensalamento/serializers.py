@@ -403,14 +403,14 @@ class CoordenadorSerializer(serializers.Serializer):
 class UsuarioResumoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Usuario
-        fields = ["id", "nome", "email"]
+        fields = ["id", "nome"]
         read_only_fields = fields
 
 
 class ProfessorResumoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Professor
-        fields = ["id", "nome", "email"]
+        fields = ["id", "nome"]
         read_only_fields = fields
 
 

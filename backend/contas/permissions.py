@@ -26,3 +26,9 @@ class PodeVisualizarUsuario(BasePermission):
                 Usuario.TipoUsuario.COORDENADOR,
             ]
         )
+
+    def has_object_permission(self, request, view, obj):
+        return (
+            request.user.tipo == Usuario.TipoUsuario.ADMINISTRADOR
+            or obj.tipo != Usuario.TipoUsuario.ADMINISTRADOR
+        )

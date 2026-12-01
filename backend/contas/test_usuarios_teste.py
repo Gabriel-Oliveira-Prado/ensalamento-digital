@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from contas.models import Usuario
@@ -114,6 +114,7 @@ class UsuariosTesteTests(TestCase):
         self.assertEqual(professor.usuario_id, existente.pk)
         self.assertEqual(Usuario.objects.count(), 1)
 
+    @override_settings(DEBUG=True)
     def test_demo_vincula_aulas_a_conta_de_teste(self):
         call_command("carregar_demo", stdout=StringIO())
         prof = self.login("professor.demo@example.test", "IntegracaoProf@2026!")
