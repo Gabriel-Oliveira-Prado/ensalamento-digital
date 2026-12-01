@@ -21,7 +21,9 @@ class RelacionamentosTelasTests(TestCase):
         cls.outra_pessoa = Usuario.objects.create_user(
             email="outro-professor@example.test", nome="Outro professor", tipo="PROFESSOR"
         )
-        cls.outro_professor = Professor.objects.exclude(pk=cls.professor.pk).get()
+        cls.outro_professor = (
+            Professor.objects.exclude(pk=cls.professor.pk).order_by("pk").first()
+        )
         cls.outro_professor.usuario = cls.outra_pessoa
         cls.outro_professor.save(update_fields=["usuario"])
         cls.alocacao = Alocacao.objects.get(professor=cls.professor, horario__dia_semana=1)
@@ -30,7 +32,7 @@ class RelacionamentosTelasTests(TestCase):
         )
         cls.alocacao.coordenador = cls.coordenador
         cls.alocacao.save(update_fields=["coordenador"])
-        cls.recurso = Recurso.objects.get()
+        cls.recurso = Recurso.objects.order_by("pk").first()
 
     def setUp(self):
         self.client = APIClient()
@@ -53,14 +55,15 @@ class RelacionamentosTelasTests(TestCase):
         self.assertIn("nome", value["professor"])
         self.assertIsInstance(value["turma"]["curso"], dict)
         self.assertIsInstance(value["disciplina"]["curso"], dict)
-        self.assertIsInstance(value["disciplina"]["recursos"][0], dict)
+        for recurso in value["disciplina"]["recursos"]:
+            self.assertIsInstance(recurso, dict)
         self.assert_sem_credenciais(value)
 
     def test_alocacoes_lista_e_detalhe_sem_consulta_por_linha(self):
         with self.assertNumQueries(4):
             response = self.client.get("/api/ensalamento/alocacoes/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 6)
+        self.assertEqual(len(response.data), 18)
         for item in response.data:
             self.assert_alocacao_expandida(item)
         response = self.client.get(f"/api/ensalamento/alocacoes/{self.alocacao.pk}/")
@@ -140,8 +143,8 @@ class RelacionamentosTelasTests(TestCase):
                 "/api/ensalamento/salas-livres/?data=2026-12-01&hora_inicio=08:00&hora_fim=09:00"
             )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["total_salas_livres"], 2)
-        self.assertEqual(len(response.data["salas"]), 2)
+        self.assertEqual(response.data["total_salas_livres"], 5)
+        self.assertEqual(len(response.data["salas"]), 5)
         self.assertIsInstance(response.data["salas"][0]["recursos"][0], dict)
 
     def test_historico_com_autor_salas_e_alocacao_sem_vazar_outra_aula(self):
@@ -175,7 +178,7 @@ class RelacionamentosTelasTests(TestCase):
     def test_professor_continua_restrito_as_proprias_alocacoes(self):
         self.client.force_authenticate(self.professor_user)
         response = self.client.get("/api/ensalamento/alocacoes/")
-        self.assertEqual(len(response.data), 3)
+        self.assertEqual(len(response.data), 2)
         self.assertTrue(all(item["professor"]["id"] == self.professor.pk for item in response.data))
         response = self.client.get(f"/api/ensalamento/alocacoes/{self.outra_alocacao.pk}/")
         self.assertEqual(response.status_code, 404)

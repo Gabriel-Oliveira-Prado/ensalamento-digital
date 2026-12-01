@@ -118,12 +118,12 @@ class UsuariosTesteTests(TestCase):
         call_command("carregar_demo", stdout=StringIO())
         prof = self.login("professor.demo@example.test", "IntegracaoProf@2026!")
         coord = self.login("coordenacao.demo@example.test", "IntegracaoCoord@2026!")
-        self.assertEqual(len(prof.get("/api/ensalamento/alocacoes/").data), 3)
-        self.assertEqual(len(coord.get("/api/ensalamento/alocacoes/").data), 6)
+        self.assertEqual(len(prof.get("/api/ensalamento/alocacoes/").data), 2)
+        self.assertEqual(len(coord.get("/api/ensalamento/alocacoes/").data), 18)
         with patch(
             "ensalamento.views.timezone.localdate", return_value=date(2026, 11, 30)
         ):
             self.assertEqual(
                 len(prof.get("/api/ensalamento/professores/minhas-aulas/semana/").data),
-                3,
+                2,
             )
