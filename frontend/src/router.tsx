@@ -69,15 +69,14 @@ export const router = createBrowserRouter([
                                                 path: "turmas",
                                                 element: <TurmasForm />,
                                             },
-      {
-        path: "professores",
-        element: <ProfessorsForm />,
-      },
-      {
-        path: "horarios",
-        element: <SchedulesForm />,
-      },
-    ],
+                                            {
+                                                path: "professores",
+                                                element: <ProfessorsForm />,
+                                            },
+                                            {
+                                                path: "horarios",
+                                                element: <SchedulesForm />,
+                                            },
                                         ],
                                     },
                                     {
