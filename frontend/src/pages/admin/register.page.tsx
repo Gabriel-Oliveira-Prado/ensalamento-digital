@@ -35,6 +35,16 @@ const entities: EntityConfig[] = [
         fields: [{ name: "nome", label: "Nome" }],
     },
     {
+        key: "cursos",
+        label: "Cursos",
+        endpoint: "./cursos",
+        fields: [
+            { name: "nome", label: "Nome" },
+            { name: "sigla", label: "Sigla" },
+            { name: "area", label: "Área" },
+        ],
+    },
+    {
         key: "disciplinas",
         label: "Disciplinas",
         endpoint: "/ensalamento/disciplinas/",
@@ -82,15 +92,19 @@ export function RegisterPage() {
         setSelectedKey(item.key);
     };
 
-    if (!location.pathname.split("/")[3]) {
+    const currentSegment = location.pathname.split("/")[3];
+
+    if (!currentSegment) {
         return <Navigate to="./salas" />;
     }
+
+    const activeKey = entities.some((entity) => entity.key === currentSegment) ? currentSegment : selectedKey;
 
     return (
         <div className="flex-1 flex-col">
             <ButtonGroup className="flex *:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-none!">
                 {entities.map((item) => {
-                    const isActive = selectedKey === item.key;
+                    const isActive = activeKey === item.key;
                     return (
                         <Link
                             key={item.key}

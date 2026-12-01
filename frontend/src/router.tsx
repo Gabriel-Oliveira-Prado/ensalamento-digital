@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { ClassroomsForm } from "./components/classrooms.form";
+import { CoursesForm } from "./components/courses.form";
 import { ProtectedRoute } from "./components/protected.route";
 import { ResourcesForm } from "./components/resources.form";
 import { AuthLayout } from "./layouts/auth.layout";
@@ -45,6 +46,10 @@ export const router = createBrowserRouter([
                                             {
                                                 path: "recursos",
                                                 element: <ResourcesForm />,
+                                            },
+                                            {
+                                                path: "cursos",
+                                                element: <CoursesForm />,
                                             },
                                         ],
                                     },
