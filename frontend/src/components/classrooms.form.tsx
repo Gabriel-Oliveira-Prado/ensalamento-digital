@@ -77,12 +77,6 @@ export function ClassroomsForm() {
     const [search, setSearch] = useState("");
     const [selectedBlock, setSelectedBlock] = useState<string>(ALL_BLOCKS_VALUE);
     const { data, isPending, error } = useClassrooms();
-    const { data: resources } = useResources();
-
-    const resourceNames = useMemo(
-        () => new Map(resources?.map((resource) => [resource.id, resource.nome])),
-        [resources]
-    );
 
     const blockFilterOptions = useMemo(() => {
         const knownBlocks = new Set(BLOCK_OPTIONS.filter((b) => b.value !== NO_BLOCK_VALUE).map((b) => b.value));
@@ -176,15 +170,11 @@ export function ClassroomsForm() {
                 headerClassName: "pl-4",
                 cell: (room) => (
                     <div className="flex flex-wrap gap-1">
-                        {room.recursos.map((resourceId) => {
-                            const name = resourceNames.get(resourceId);
-                            if (!name) return null;
-                            return (
-                                <Badge className="bg-green-nassau/65 px-3" key={resourceId}>
-                                    {name}
-                                </Badge>
-                            );
-                        })}
+                        {room.recursos.map((resource) => (
+                            <Badge className="bg-green-nassau/65 px-3" key={resource.id}>
+                                {resource.nome}
+                            </Badge>
+                        ))}
                     </div>
                 ),
                 skeleton: (
@@ -206,7 +196,7 @@ export function ClassroomsForm() {
                 skeleton: <Skeleton className="bg-foreground-nassau mr-4 ml-auto size-3 rounded-full" />,
             },
         ],
-        [resourceNames]
+        []
     );
 
     const hasActiveFilters = search.trim().length > 0 || selectedBlock !== ALL_BLOCKS_VALUE;

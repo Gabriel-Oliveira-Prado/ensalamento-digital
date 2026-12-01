@@ -1,6 +1,7 @@
-import { useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+    ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -13,34 +14,31 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { buscarSalasParaTroca, buscarSolicitacoes } from "../../../api/requestService";
+import { buscarAulasDoMes } from "../../../api/aulasService";
+import { useAuth } from "../../../api/authContext";
+import { buscarSalasParaTroca, buscarSolicitacoes, criarSolicitacao } from "../../../api/requestService";
 import SolicitacaoCard from "../../../components/avisos/RequestCard";
 import Selo from "../../../components/avisos/Selo";
 import ClassSelectionModal from "../../../components/ClassSelectionModal";
 import AulaResumoCard from "../../../components/home/AulaResumoCard";
+import OfflineBanner from "../../../components/OfflineBanner";
 import { COR } from "../../../data/cores";
 import type { Aula } from "../../../data/entities/aula";
 import type { Sala } from "../../../data/entities/sala";
 import type { Solicitacao } from "../../../data/entities/solicitacao";
-import { encontrarProximaAula } from "../../../data/formatacao";
+import { diaDeReferencia, encontrarProximaAula, mesISO } from "../../../data/formatacao";
 
-import { lerAulasDoMes } from "../../../api/aulasService";
-import { useAuth } from '../../../api/authContext';
-import OfflineBanner from "../../../components/OfflineBanner";
-import { diaDeReferencia, mesISO } from "../../../data/formatacao";
-import { supabase } from "../supabase";
 /**
  * A aula chega pela navegação como texto JSON no parâmetro `aula`, por exemplo:
  *   router.push({ pathname: "/pages/ProfessorRequests", params: { aula: JSON.stringify(aula) } })
  * Devolve null se o parâmetro não existir ou estiver inválido.
  */
 
-import { ActivityIndicator } from "react-native";
 const lerAula = (param?: string): Aula | null => {
     if (!param) return null;
     try {
         return JSON.parse(param) as Aula;
-    } catch (e) {
+    } catch {
         return null;
     }
 };
@@ -55,12 +53,15 @@ export default function ProfessorRequests() {
     const aula = aulaDoParam ?? aulaProxima;
 
     const [salas, setSalas] = useState<Sala[]>([]);
-    const [sala, setSala] = useState<Sala | null>(null);
+    const [selecao, setSelecao] = useState<{ aula: Aula; sala: Sala } | null>(null);
+    const sala = selecao?.aula === aula ? selecao?.sala ?? null : null;
     const [erroSalas, setErroSalas] = useState(false);
     const [motivo, setMotivo] = useState("");
+    const [erroEnvio, setErroEnvio] = useState("");
     const [modalVisivel, setModalVisivel] = useState(false);
     const [carregando, setCarregando] = useState(false);
     const [solicitacoes, setSolicitacoes] = useState<Solicitacao[] | null>(null);
+    const [erroSolicitacoes, setErroSolicitacoes] = useState(false);
 
     const {professor} = useAuth();
 
@@ -71,7 +72,7 @@ export default function ProfessorRequests() {
 
         (async () => {
             try {
-                const aulas = await lerAulasDoMes(professor?.id, mesISO(diaDeReferencia(new Date())));
+                const aulas = await buscarAulasDoMes(professor?.id, mesISO(diaDeReferencia(new Date())));
                 if (!cancelado) setAulaProxima(encontrarProximaAula(aulas, new Date())?.aula ?? null);
             } catch (e) {
                 console.log("Erro buscando a aula mais próxima", e);
@@ -81,18 +82,19 @@ export default function ProfessorRequests() {
         return () => {
             cancelado = true;
         };
-    }, [aulaDoParam]);
+    }, [aulaDoParam, professor?.id]);
 
     // Carrega as salas possíveis sempre que a aula muda (e limpa a sala escolhida antes)
     useEffect(() => {
         if (!aula) return;
         let cancelado = false;
-        setSala(null);
-        setErroSalas(false);
 
         buscarSalasParaTroca(aula)
             .then((resultado) => {
-                if (!cancelado) setSalas(resultado);
+                if (!cancelado) {
+                    setSalas(resultado);
+                    setErroSalas(false);
+                }
             })
             .catch(() => {
                 if (!cancelado) setErroSalas(true);
@@ -103,46 +105,37 @@ export default function ProfessorRequests() {
         };
     }, [aula]);
 
-    useEffect(()=>{
-       (async () => {
-            try {
-                setSolicitacoes(await buscarSolicitacoes(professor?.id));
-            } catch (e) {
-                console.log("Erro buscando a aula mais próxima", e);
-            }
-        })();
-    }, []);
+    useFocusEffect(useCallback(() => {
+        let ativo = true;
+        buscarSolicitacoes().then((resultado) => {
+            if (!ativo) return;
+            setSolicitacoes(resultado);
+            setErroSolicitacoes(false);
+        }).catch(() => {
+            if (ativo) setErroSolicitacoes(true);
+        });
+        return () => { ativo = false; };
+    }, []));
 
     // Alunos da turma (se a aula trouxer a turma) para comparar com a capacidade da sala
     const alunos = aula?.turma?.qtd_alunos;
-    const cabe = sala && alunos !== undefined ? sala.capacidade >= alunos : true;
+    const cabe = sala && alunos != null ? sala.capacidade >= alunos : true;
 
-    // TODO: enviar a solicitação quando a tabela de solicitações estiver pronta.
-    // Dados disponíveis aqui: aula (aula.id), sala (sala.id, a sala desejada), motivo
-    // e, pelo contexto (useAuth), o professor logado (professor.id).
-    const enviarSolicitacao = async () => { 
+    const enviarSolicitacao = async () => {
+        if (!aula || !sala || sala.ocupada || !motivo.trim() || carregando) return;
         setCarregando(true);
-        const {error} = await supabase.from('solicitacoes_troca')
-        .insert({
-            "motivo": motivo,
-            "status": 'PENDENTE',
-            "professor_id": professor?.id,
-            "aula_id": aula?.id,
-            "dest_sala_id": sala?.id,
-            "sala_id": aula?.sala.id
-        });
-        setCarregando(false);
-
-        if(error){
-            throw new Error(error.message);
+        setErroEnvio("");
+        try {
+            const criada = await criarSolicitacao(aula, sala, motivo);
+            setSolicitacoes((atuais) => [criada, ...(atuais ?? [])]);
+            setSelecao(null);
+            setMotivo("");
+        } catch (error) {
+            setErroEnvio(error instanceof Error ? error.message : "Falha ao enviar a solicitação.");
+        } finally {
+            setCarregando(false);
         }
-        
     };
-
-    // TODO: carregar da tabela de solicitações do professor. Por enquanto são dois
-    // cards vazios (null), só para mostrar o layout.
-    
-
     return (
         <SafeAreaView style={styles.tela}>
             <StatusBar barStyle="dark-content" />
@@ -176,7 +169,7 @@ export default function ProfessorRequests() {
                     ) : (
                         <View style={styles.semAula}>
                             <Text style={styles.semAulaTexto}>
-                                Nenhuma aula selecionada. Escolha uma aula em "Minhas aulas" para pedir a troca.
+                                Nenhuma aula selecionada. Abra Minhas aulas e escolha uma aula para pedir a troca.
                             </Text>
                         </View>
                     )}
@@ -207,7 +200,7 @@ export default function ProfessorRequests() {
                                 texto={sala.ocupada ? "Ocupada neste horário" : "Livre neste horário"}
                                 tom={sala.ocupada ? "erro" : "sucesso"}
                             />
-                            {alunos !== undefined ? (
+                            {alunos != null ? (
                                 <Selo
                                     texto={
                                         cabe
@@ -241,9 +234,10 @@ export default function ProfessorRequests() {
                         <Text style={styles.avisoTexto}>Você será avisado da resposta.</Text>
                     </View>
 
-                    {/* Envio (sem funcionalidade por enquanto) */}
+                    {erroEnvio ? <Text accessibilityRole="alert">{erroEnvio}</Text> : null}
                     <Pressable
                         onPress={enviarSolicitacao}
+                        disabled={!aula || !sala || sala.ocupada || !motivo.trim() || carregando}
                         style={({ pressed }) => [styles.botao, pressed && styles.botaoPressionado]}
                         accessibilityRole="button"
                     >
@@ -252,6 +246,7 @@ export default function ProfessorRequests() {
 
                     {/* Minhas solicitações */}
                     <Text style={styles.secao}>Minhas solicitações</Text>
+                    {erroSolicitacoes && <Text accessibilityRole="alert">Não foi possível carregar suas solicitações.</Text>}
                     <View style={styles.lista}>
                         {solicitacoes?.map((solicitacao, i) => (
                             <SolicitacaoCard key={solicitacao?.id ?? `vazio-${i}`} solicitacao={solicitacao} />
@@ -266,7 +261,7 @@ export default function ProfessorRequests() {
                 onClose={() => setModalVisivel(false)}
                 rooms={salas}
                 onSelectRoom={(escolhida) => {
-                    setSala(escolhida);
+                    if (aula) setSelecao({ aula, sala: escolhida });
                     setModalVisivel(false);
                 }}
             />

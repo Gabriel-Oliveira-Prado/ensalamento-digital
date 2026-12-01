@@ -78,7 +78,8 @@ from .serializers import (
     NotificacaoLidaResponseSerializer,
 )
 
-from .services.firebase import enviar_notificacao_push
+from .querysets import com_relacoes_alocacao
+from .services.web_push import enviar_notificacao_push
 
 
 def semestre_na_data(dia):
@@ -155,14 +156,14 @@ class RecursoDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["Salas"])
 class SalaListCreateView(generics.ListCreateAPIView):
-    queryset = Sala.objects.all().order_by("nome")
+    queryset = Sala.objects.prefetch_related("cursos", "recursos").order_by("nome")
     serializer_class = SalaSerializer
     permission_classes = [PodeConsultarGerenciarSalas]
 
 
 @extend_schema(tags=["Salas"])
 class SalaDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Sala.objects.all()
+    queryset = Sala.objects.prefetch_related("cursos", "recursos")
     serializer_class = SalaSerializer
     permission_classes = [PodeConsultarGerenciarSalas]
 
@@ -174,14 +175,18 @@ class SalaDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["Disciplinas"])
 class DisciplinaListCreateView(generics.ListCreateAPIView):
-    queryset = Disciplina.objects.all().order_by("nome")
+    queryset = (
+        Disciplina.objects.select_related("curso")
+        .prefetch_related("recursos")
+        .order_by("nome")
+    )
     serializer_class = DisciplinaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
 
 @extend_schema(tags=["Disciplinas"])
 class DisciplinaDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Disciplina.objects.all()
+    queryset = Disciplina.objects.select_related("curso").prefetch_related("recursos")
     serializer_class = DisciplinaSerializer
     permission_classes = [PodeConsultarGerenciarCadastros]
 
@@ -380,15 +385,7 @@ class AlocacaoListCreateView(generics.ListCreateAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = Alocacao.objects.select_related(
-            "horario",
-            "professor",
-            "sala",
-            "turma",
-            "disciplina",
-            "semestre",
-            "coordenador",
-        )
+        queryset = com_relacoes_alocacao(Alocacao.objects.all())
         if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
             queryset = queryset.filter(professor__usuario=self.request.user)
         return queryset
@@ -426,15 +423,7 @@ class AlocacaoDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = Alocacao.objects.select_related(
-            "horario",
-            "professor",
-            "sala",
-            "turma",
-            "disciplina",
-            "semestre",
-            "coordenador",
-        )
+        queryset = com_relacoes_alocacao(Alocacao.objects.all())
         if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
             queryset = queryset.filter(professor__usuario=self.request.user)
         return queryset
@@ -534,27 +523,18 @@ class AlocacaoTrocaView(APIView):
                 realizado_por=request.user,
             )
 
-            notificacao = Notificacao.objects.create(
-                destinatario=alocacao.professor.usuario,
-                titulo="Alteração no ensalamento",
-                mensagem=(
-                    "Sua aula teve alteração de sala ou horário. "
-                    "Consulte o painel para verificar os dados atualizados."
-                ),
-            )
-
-        for dispositivo in alocacao.professor.usuario.dispositivos.filter(ativo=True):
-            try:
-                enviar_notificacao_push(
-                    dispositivo.token,
-                    notificacao.titulo,
-                    notificacao.mensagem,
-                    dados={"alocacao_id": str(alocacao.pk)},
+            if alocacao.professor.usuario_id is not None:
+                notificacao = Notificacao.objects.create(
+                    destinatario=alocacao.professor.usuario,
+                    titulo="Alteração no ensalamento",
+                    mensagem=(
+                        "Sua aula teve alteração de sala ou horário. "
+                        "Consulte o painel para verificar os dados atualizados."
+                    ),
                 )
-            except Exception:
-                import logging
-
-                logging.exception("Falha ao enviar notificação push.")
+                transaction.on_commit(
+                    lambda: enviar_notificacao_push(notificacao), robust=True
+                )
 
         return Response(
             {
@@ -587,14 +567,15 @@ class HistoricoListView(generics.ListAPIView):
     permission_classes = [PodeConsultarGerenciarCadastros]
 
     def get_queryset(self):
-        queryset = Historico.objects.select_related(
-            "alocacao__sala",
-            "alocacao__disciplina",
-            "solicitacao_troca",
-        ).order_by(
-            "-data_alteracao",
-            "-id",
-        )
+        queryset = com_relacoes_alocacao(
+            Historico.objects.select_related(
+                "realizado_por", "sala_anterior", "sala_nova", "solicitacao_troca",
+            ),
+            "alocacao",
+        ).order_by("-data_alteracao", "-id")
+
+        if self.request.user.tipo == Usuario.TipoUsuario.PROFESSOR:
+            queryset = queryset.filter(alocacao__professor__usuario=self.request.user)
 
         alocacao_id = self.request.query_params.get("alocacao")
 
@@ -827,7 +808,7 @@ class SalasLivresView(APIView):
             .values_list("sala_id", flat=True)
         )
 
-        salas_livres = Sala.objects.exclude(
+        salas_livres = Sala.objects.prefetch_related("cursos", "recursos").exclude(
             id__in=salas_ocupadas
         ).order_by("nome")
 

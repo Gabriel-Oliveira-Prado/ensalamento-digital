@@ -1,8 +1,7 @@
 # Backend no Render com PostgreSQL Azure
 
 Crie um Web Service ligado a `Gabriel-Oliveira-Prado/ensalamento-digital`.
-Use a branch que contém estes arquivos (`codex/render-backend` até o merge),
-linguagem Python 3, Root Directory `backend` e compute Free.
+Use a branch `main`, linguagem Python 3, Root Directory `backend` e compute Free.
 
 - Build Command: `bash build-render.sh`
 - Start Command: `bash start-render.sh`
@@ -13,9 +12,12 @@ Defina no painel, sem versionar credenciais:
 | Variável | Valor |
 | --- | --- |
 | `DJANGO_SETTINGS_MODULE` | `config.render_settings` |
+| `DJANGO_DEBUG` | `False` (o perfil Render sempre desativa o debug) |
 | `DJANGO_SECRET_KEY` | Gere uma chave aleatória com pelo menos 50 caracteres |
-| `CORS_ALLOWED_ORIGINS` | `https://ensalamento-digital.vercel.app` |
-| `CSRF_TRUSTED_ORIGINS` | URL HTTPS do próprio backend, se for usar o Admin |
+| `DJANGO_ALLOWED_HOSTS` | Hosts adicionais, separados por vírgula, sem protocolo |
+| `CORS_ALLOWED_ORIGINS` | Opcional. O padrão é `https://ensalamento-digital.vercel.app` |
+| `CSRF_TRUSTED_ORIGINS` | Opcional. Origens HTTPS adicionais para formulários com sessão enviados de outra origem |
+| `DJANGO_SECURE_HSTS_SECONDS` | Opcional. O padrão inicial é `3600` (uma hora) |
 | `DATABASE_ENGINE` | `postgresql` |
 | `POSTGRES_HOST` | Host do PostgreSQL Azure |
 | `POSTGRES_DB` | Nome do banco existente |
@@ -24,11 +26,11 @@ Defina no painel, sem versionar credenciais:
 | `POSTGRES_PORT` | `5432` (ou a porta informada pelo Azure) |
 | `POSTGRES_SSLMODE` | `require` |
 
-Como alternativa aos campos `POSTGRES_*`, use `DATABASE_URL` com a conexão
-PostgreSQL completa e caracteres especiais escapados. A conexão exige TLS.
-`RENDER_EXTERNAL_HOSTNAME`, fornecido pelo Render, configura o domínio permitido.
-Domínios próprios adicionais podem ser definidos em `DJANGO_ALLOWED_HOSTS`,
-separados por vírgula.
+Preencha os campos `POSTGRES_*` ou use `DATABASE_URL` com a conexão PostgreSQL
+completa e caracteres especiais escapados. O perfil Render aceita a URL sem
+exigir os campos separados; se ambas as formas estiverem presentes, a URL tem
+precedência. A conexão exige TLS. O hostname fornecido pelo Render é permitido
+automaticamente; use `DJANGO_ALLOWED_HOSTS` para outros hosts, sem protocolo.
 
 O arquivo `.python-version` seleciona Python 3.13 com o patch disponível no
 Render. Se houver uma variável `PYTHON_VERSION` no painel, ela tem precedência
@@ -57,13 +59,20 @@ da conexão. Valide também um login e uma consulta autenticada.
 
 No Vercel, configure `VITE_API_URL=https://<backend>.onrender.com/api` e faça
 um novo deploy do frontend. O valor precisa terminar em `/api`, sem barra final.
-Origens adicionais do frontend devem ser incluídas em `CORS_ALLOWED_ORIGINS`,
-separadas por vírgula. O domínio de produção já está indicado acima.
+Para substituir ou ampliar a lista de CORS, defina `CORS_ALLOWED_ORIGINS` com
+todas as origens desejadas, separadas por vírgula. Use o formato
+`https://dominio`, sem caminho ou barra final. O frontend autentica via token
+Bearer e só precisa estar na lista de CORS.
+
+O Django reconhece o HTTPS da borda do Render via `X-Forwarded-Proto` e
+redireciona requisições HTTP. O probe interno pode acessar `/healthz/` por HTTP
+para verificar o banco. Valide que a API pública responde por HTTPS com
+`Strict-Transport-Security` e que o navegador recebe
+`Access-Control-Allow-Origin` para o domínio do frontend.
 
 O plano gratuito do Render suspende o serviço após inatividade e pode demorar
-para responder à primeira requisição. O banco continua na Azure. Push Firebase
-depende das credenciais próprias do projeto Firebase; não é configurado por
-este deploy.
+para responder à primeira requisição. O banco continua na Azure.
+Para habilitar Web Push, siga a configuração VAPID no [README](README.md).
 
 Não há servidor de e-mail configurado por este deploy. Caso seja necessário,
 configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e `SMTP_PASSWORD` e confira as

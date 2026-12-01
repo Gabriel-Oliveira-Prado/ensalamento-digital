@@ -12,8 +12,8 @@ import { Turma } from "./turma";
 export type Aula = {
   id: string;
   disciplina: string;
-  turma: Turma;
-  sala: Sala; // ex.: "204"
+  turma: Turma | null;
+  sala: Sala | null;
   horaInicio: string; // "HH:MM"
   horaFim: string; // "HH:MM"
   data: string; // "YYYY-MM-DD"
