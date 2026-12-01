@@ -61,9 +61,18 @@ const entities: EntityConfig[] = [
         ],
     },
     {
+        key: "professores",
+        label: "Professores",
+        endpoint: "./professores",
+        fields: [
+            { name: "nome", label: "Nome" },
+            { name: "email", label: "E-mail" },
+        ],
+    },
+    {
         key: "horarios",
         label: "Horários",
-        endpoint: "/ensalamento/horarios/",
+        endpoint: "./horarios",
         fields: [
             { name: "dia", label: "Dia", type: "date" },
             { name: "hora_inicio", label: "Início", type: "time" },
