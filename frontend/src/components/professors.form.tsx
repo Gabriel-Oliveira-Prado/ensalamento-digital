@@ -1,6 +1,6 @@
 import { useMe, useUsers } from "@/hooks/auth.hook";
 import { useCreateProfessor, useProfessors, type Professor } from "@/hooks/professors.hook";
-import type { UserProfessor } from "@/stores/auth.store";
+import type { SystemUser } from "@/stores/auth.store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { UserCheckIcon } from "lucide-react";
@@ -160,25 +160,31 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
     const { data: users, isPending: isLoadingUsers } = useUsers(true);
     const { mutate: createProfessor, isPending: isSaving } = useCreateProfessor();
 
+    const getUserEmail = (user: SystemUser) =>
+        user.email ?? ("professor" in user ? user.professor?.email : undefined) ?? "";
+
     const availableProfessorUsers = useMemo(() => {
         const linkedIds = new Set(professors.map((p) => p.usuario).filter((id): id is number => id !== null));
         return (users ?? [])
             .filter((user) => user.tipo === "PROFESSOR" && !linkedIds.has(user.id))
-            .sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, "pt-BR"));
+            .sort((a, b) => (a.nome || getUserEmail(a)).localeCompare(b.nome || getUserEmail(b), "pt-BR"));
     }, [users, professors]);
 
     const usersById = useMemo(
-        () => new Map<number, UserProfessor>(availableProfessorUsers.map((user) => [user.id, user])),
+        () => new Map<number, SystemUser>(availableProfessorUsers.map((user) => [user.id, user])),
         [availableProfessorUsers]
     );
 
     const userOptions = useMemo(
         () => [
             { label: "Sem usuário vinculado", value: NO_USER_VALUE },
-            ...availableProfessorUsers.map((user) => ({
-                label: user.nome ? `${user.nome} (${user.email})` : user.email,
-                value: String(user.id),
-            })),
+            ...availableProfessorUsers.map((user) => {
+                const email = getUserEmail(user);
+                return {
+                    label: user.nome && email ? `${user.nome} (${email})` : user.nome || email,
+                    value: String(user.id),
+                };
+            }),
         ],
         [availableProfessorUsers]
     );
@@ -304,8 +310,9 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
                                     if (!form.getValues("nome").trim() && selectedUser.nome) {
                                         form.setValue("nome", selectedUser.nome, { shouldValidate: true });
                                     }
-                                    if (!form.getValues("email").trim() && selectedUser.professor.email) {
-                                        form.setValue("email", selectedUser.professor.email, { shouldValidate: true });
+                                    const selectedEmail = getUserEmail(selectedUser);
+                                    if (!form.getValues("email").trim() && selectedEmail) {
+                                        form.setValue("email", selectedEmail, { shouldValidate: true });
                                     }
                                 }
                             }}

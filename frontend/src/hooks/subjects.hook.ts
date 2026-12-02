@@ -1,3 +1,4 @@
+import type { Resource } from "@/hooks/resources.hook";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,10 +10,13 @@ export interface Subject {
     nome: string;
     codigo: string | null;
     carga_horaria: number | null;
-    recursos: number[];
+    recursos: Resource[];
 }
 
-export type CreateSubjectPayload = Omit<Subject, "id">;
+export type CreateSubjectPayload = Omit<Subject, "id" | "curso" | "recursos"> & {
+    curso: number;
+    recursos: number[];
+};
 
 export function useSubjects() {
     const access = useAuthStore((s) => s.access);

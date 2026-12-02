@@ -78,15 +78,7 @@ export function SubjectsForm() {
     const [search, setSearch] = useState("");
     const [selectedCourse, setSelectedCourse] = useState<string>(ALL_COURSES_VALUE);
     const { data, isPending, error } = useSubjects();
-    const { data: courses, isPending: isLoadingCourses } = useCourses();
-    const { data: resources } = useResources();
-
-    const coursesById = useMemo(() => new Map(courses?.map((course) => [course.id, course])), [courses]);
-
-    const resourceNames = useMemo(
-        () => new Map(resources?.map((resource) => [resource.id, resource.nome])),
-        [resources]
-    );
+    const { data: courses } = useCourses();
 
     const courseFilterOptions = useMemo(() => {
         const sortedCourses = [...(courses ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -101,19 +93,18 @@ export function SubjectsForm() {
         const normalizedQuery = normalizeText(search);
 
         return data.filter((subject) => {
-            if (selectedCourse !== ALL_COURSES_VALUE && String(subject.curso) !== selectedCourse) {
+            if (selectedCourse !== ALL_COURSES_VALUE && String(subject.curso.id) !== selectedCourse) {
                 return false;
             }
 
             if (!normalizedQuery) return true;
 
-            const course = coursesById.get(subject.curso);
             const searchable = normalizeText(
-                `${subject.nome} ${subject.codigo ?? ""} ${course?.nome ?? ""} ${course?.sigla ?? ""}`
+                `${subject.nome} ${subject.codigo ?? ""} ${subject.curso?.nome ?? ""} ${subject.curso?.sigla ?? ""}`
             );
             return searchable.includes(normalizedQuery);
         });
-    }, [data, search, selectedCourse, coursesById]);
+    }, [data, search, selectedCourse]);
 
     const columns = useMemo<CrudTableColumn<Subject>[]>(
         () => [
@@ -122,15 +113,12 @@ export function SubjectsForm() {
                 header: "Disciplina",
                 headerClassName: "pl-4",
                 cellClassName: "pl-4 font-bold",
-                cell: (subject) => {
-                    const course = coursesById.get(subject.curso);
-                    return (
-                        <div className="flex items-center gap-2">
-                            <div className={cn("h-8 w-2 shrink-0 rounded-full", getAreaColor(course?.area))} />
-                            {subject.nome}
-                        </div>
-                    );
-                },
+                cell: (subject) => (
+                    <div className="flex items-center gap-2">
+                        <div className={cn("h-8 w-2 shrink-0 rounded-full", getAreaColor(subject.curso?.area))} />
+                        {subject.nome}
+                    </div>
+                ),
                 skeleton: (
                     <div className="flex items-center gap-2">
                         <Skeleton className="bg-foreground-nassau h-8 w-2 rounded-full" />
@@ -150,12 +138,7 @@ export function SubjectsForm() {
                 id: "curso",
                 header: "Curso",
                 headerClassName: "w-56",
-                cell: (subject) => {
-                    if (isLoadingCourses) {
-                        return <Skeleton className="bg-foreground-nassau h-5 w-28" />;
-                    }
-                    return coursesById.get(subject.curso)?.nome ?? "—";
-                },
+                cell: (subject) => subject.curso?.nome ?? "—",
                 skeletonClassName: "w-28",
             },
             {
@@ -172,20 +155,16 @@ export function SubjectsForm() {
                 headerClassName: "pl-4 pr-4",
                 cellClassName: "pl-4 pr-4",
                 cell: (subject) => {
-                    const badges = subject.recursos
-                        .map((resourceId) => {
-                            const name = resourceNames.get(resourceId);
-                            if (!name) return null;
-                            return (
-                                <Badge className="bg-green-nassau/65 px-3" key={resourceId}>
-                                    {name}
+                    if (!subject.recursos.length) return <span className="text-apoio">—</span>;
+                    return (
+                        <div className="flex flex-wrap gap-1">
+                            {subject.recursos.map((resource) => (
+                                <Badge className="bg-green-nassau/65 px-3" key={resource.id}>
+                                    {resource.nome}
                                 </Badge>
-                            );
-                        })
-                        .filter(Boolean);
-
-                    if (!badges.length) return <span className="text-apoio">—</span>;
-                    return <div className="flex flex-wrap gap-1">{badges}</div>;
+                            ))}
+                        </div>
+                    );
                 },
                 skeleton: (
                     <div className="flex gap-1">
@@ -195,7 +174,7 @@ export function SubjectsForm() {
                 ),
             },
         ],
-        [coursesById, isLoadingCourses, resourceNames]
+        []
     );
 
     const hasActiveFilters = search.trim().length > 0 || selectedCourse !== ALL_COURSES_VALUE;

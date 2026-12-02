@@ -3,15 +3,16 @@ import { create } from "zustand";
 // Registra e apaga usuário da memória local.
 export type UserRole = "PROFESSOR" | "COORDENADOR" | "ADMINISTRADOR";
 
-interface User {
+export interface User {
     id: number;
     nome: string;
+    email?: string;
     tipo: UserRole;
 }
 
 export interface UserProfessor extends User {
-    professor: {
-        id: 0;
+    professor?: {
+        id: number;
         email: string;
     };
 }
@@ -23,7 +24,7 @@ interface AuthStore {
     access: string | null;
     refresh: string | null;
     login: (token: string, refresh: string) => void;
-    setUser: (user: User) => void;
+    setUser: (user: SystemUser) => void;
     logout: () => void;
 }
 

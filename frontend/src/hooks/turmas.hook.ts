@@ -1,3 +1,4 @@
+import type { Course } from "@/hooks/courses.hook";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,14 +7,16 @@ export type Turno = "Manhã" | "Noite";
 
 export interface Turma {
     id: number;
-    curso: number;
+    curso: Course;
     periodo: number;
     turno: Turno;
     qtd_aluno: number | null;
     grupo: number;
 }
 
-export type CreateTurmaPayload = Omit<Turma, "id">;
+export type CreateTurmaPayload = Omit<Turma, "id" | "curso"> & {
+    curso: number;
+};
 
 export function useTurmas() {
     const access = useAuthStore((s) => s.access);
