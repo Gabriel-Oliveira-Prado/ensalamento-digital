@@ -18,7 +18,7 @@ export class Calendar {
     getStartOfWeek(): Date {
         const startDate = new Date(this.currentDate);
         const dayOfWeek = startDate.getDay();
-        startDate.setDate(startDate.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1)); // Começa na segunda
+        startDate.setDate(startDate.getDate() - dayOfWeek + 1); // Segunda a sábado; no domingo avança para a próxima segunda
         return startDate;
     }
 

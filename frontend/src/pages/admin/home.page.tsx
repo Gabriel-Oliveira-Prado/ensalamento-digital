@@ -50,9 +50,13 @@ export function HomePage() {
         };
     }, [setPageHeader, resetPageHeader]);
 
+    const handleChangeWeek = (direction: number) => {
+        setCurrentDate((prev) => new Calendar(prev).changeWeek(direction));
+    };
+
     return (
         <div className="flex flex-1 flex-col">
-            <Header currentDate={currentDate} />
+            <Header currentDate={currentDate} onChangeWeek={handleChangeWeek} />
             <HomeCalendar currentDate={currentDate} />
         </div>
     );
@@ -64,7 +68,7 @@ const blocks = [
     { label: "B", value: "b" },
 ];
 
-function Header({ currentDate }: { currentDate: Date }) {
+function Header({ currentDate, onChangeWeek }: { currentDate: Date; onChangeWeek: (direction: number) => void }) {
     const { data: dataCourses } = useCourses();
     const { data: dataSemesters } = useSemesters();
     const calendar = new Calendar(currentDate);
@@ -86,11 +90,17 @@ function Header({ currentDate }: { currentDate: Date }) {
             <Pagination className="ml-5 w-auto">
                 <PaginationContent>
                     <PaginationItem>
-                        <PaginationPrevious className="border-paragrafo/50 flex h-fit items-center justify-center rounded-full bg-white p-2.5!" />
+                        <PaginationPrevious
+                            onClick={() => onChangeWeek(-1)}
+                            className="border-paragrafo/50 flex h-fit cursor-pointer items-center justify-center rounded-full bg-white p-2.5!"
+                        />
                     </PaginationItem>
                     <span className="px-2 text-sm font-bold">{rangeLabel}</span>
                     <PaginationItem>
-                        <PaginationNext className="border-paragrafo/50 flex h-fit items-center justify-center rounded-full bg-white p-2.5!" />
+                        <PaginationNext
+                            onClick={() => onChangeWeek(1)}
+                            className="border-paragrafo/50 flex h-fit cursor-pointer items-center justify-center rounded-full bg-white p-2.5!"
+                        />
                     </PaginationItem>
                 </PaginationContent>
             </Pagination>
