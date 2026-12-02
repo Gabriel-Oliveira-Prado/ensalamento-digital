@@ -33,7 +33,7 @@ export function useAllocations() {
     return useQuery({
         queryKey: ["allocations", access],
         queryFn: async () => {
-            const res = await api.get<Allocation[]>("/ensalamento/allocacoes/");
+            const res = await api.get<Allocation[]>("/ensalamento/alocacoes/");
             return res.data;
         },
         staleTime: 1000 * 60,

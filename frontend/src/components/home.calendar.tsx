@@ -1,66 +1,29 @@
+import { useAllocations } from "@/hooks/allocations.hook";
+import { useSchedules } from "@/hooks/schedules.hook";
 import { Calendar } from "@/utils/date";
-import { Plus } from "lucide-react";
+import { Ghost, Plus } from "lucide-react";
 import { Fragment } from "react";
+import { Link } from "react-router-dom";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyMedia, EmptyTitle } from "./ui/empty";
 import { Item, ItemActions, ItemContent, ItemTitle } from "./ui/item";
+import { Skeleton } from "./ui/skeleton";
 
 interface HomeCalendarProps {
     currentDate: Date;
 }
 
-const times = [
-    { start: "08:20", end: "09:10" },
-    { start: "09:10", end: "10:00" },
-    { start: "10:00", end: "10:50" },
-    { start: "10:50", end: "11:40" },
-];
-
-const allocation = [
-    {
-        id: 1,
-        horario: {
-            id: 1,
-            dia: "2026-11-18",
-            time: { start: "08:20", end: "09:10" },
-        },
-        professor: {
-            id: 1,
-            email: "tony.stark@vingadores.edu.br",
-            nome: "Tony Stark",
-        },
-        sala: {
-            id: 1,
-            capacidade: 40,
-            nome: "Sala 20",
-            tipo: "Sala comum",
-        },
-        turma: {
-            id: 1,
-            qtd_aluno: 35,
-            ano: 2026,
-            periodo: 4,
-        },
-        disciplina: {
-            id: 1,
-            nome: "Back-end",
-            codigo: 101,
-        },
-        coordenador: {
-            id: 1,
-            nome: "Albus Dumbledore",
-            email: "direcao@hogwarts.edu.br",
-            senha: "hashed_password",
-        },
-    },
-];
-
 export function HomeCalendar({ currentDate }: HomeCalendarProps) {
+    const { data: allocations } = useAllocations();
+    const { data: schedules, isPending } = useSchedules();
     const c = new Calendar(currentDate);
 
+    if (isPending) return <CalendarSkeleton />;
+    if (!schedules || schedules.length === 0) return <EmptySchedule />;
     return (
-        <div className="mt-4.5 flex-1">
+        <div className="mt-4.5">
             <div className="grid h-full grid-cols-[80px_repeat(6,1fr)] grid-rows-[56px_repeat(4,1fr)] gap-2">
                 <div />
                 {c.daysOfWeek.map((date, index) => {
@@ -70,39 +33,47 @@ export function HomeCalendar({ currentDate }: HomeCalendarProps) {
                     const dayNumber = date.getDate();
 
                     return (
-                        <Item key={index} variant="outline" className="border-paragrafo/50 items-center bg-white">
+                        <Item
+                            key={index}
+                            variant="outline"
+                            className="border-paragrafo/50 group data-[today=true]:bg-green-nassau items-center bg-white"
+                            data-today={isToday}
+                        >
                             <ItemContent>
-                                <ItemTitle className="text-apoio font-bold">{dayNameCapitalized}</ItemTitle>
+                                <ItemTitle className="text-apoio font-bold group-data-[today=true]:text-white">
+                                    {dayNameCapitalized}
+                                </ItemTitle>
                             </ItemContent>
                             <ItemActions>
-                                <span className={`text-lg font-bold ${isToday ? "text-green-nassau" : "text-apoio"}`}>
+                                <span className="text-apoio text-lg font-bold group-data-[today=true]:text-white">
                                     {dayNumber}
                                 </span>
                             </ItemActions>
                         </Item>
                     );
                 })}
-                {times.map((time) => (
-                    <Fragment key={time.start}>
+                {schedules.map((time) => (
+                    <Fragment key={time.hora_inicio}>
                         <div className="text-apoio flex flex-col pt-2 text-center text-sm font-bold">
-                            <span>{time.start}</span>
-                            <span className="text-apoio/60 font-normal">{time.end}</span>
+                            <span>{time.hora_inicio}</span>
+                            <span className="text-apoio/60 font-normal">{time.hora_fim}</span>
                         </div>
-                        {c.daysOfWeek.map((date) => {
-                            const key = `${time.start}-${formatDate(date)}`;
-                            const currAllocation = allocation.find(
-                                ({ horario }) => horario.dia === formatDate(date) && horario.time.start === time.start
+                        {c.daysOfWeek.map((date, index) => {
+                            const currAllocation = allocations?.find(
+                                ({ horario }) =>
+                                    horario.dia_semana === index % 7 && horario.hora_inicio === time.hora_inicio
                             );
 
                             return currAllocation ? (
                                 <AllocationCard
-                                    key={key}
+                                    key={currAllocation.id}
                                     name={currAllocation.disciplina.nome}
                                     teacher={currAllocation.professor.nome}
                                     room={currAllocation.sala.nome}
+                                    block={currAllocation.sala.bloco}
                                 />
                             ) : (
-                                <EmptyCard key={key} />
+                                <EmptyCard key={date.getTime()} />
                             );
                         })}
                     </Fragment>
@@ -128,27 +99,69 @@ interface AllocationCardProps {
     name: string | undefined;
     teacher: string | undefined;
     room: string;
+    block: string | undefined | null;
 }
 
-function AllocationCard({ name, teacher, room }: AllocationCardProps) {
+function AllocationCard({ name, teacher, room, block }: AllocationCardProps) {
     return (
-        <Card className="border-paragrafo relative bg-white">
+        <Card className="border-paragrafo relative min-h-44 bg-white">
             <CardHeader>
-                <CardTitle>{name}</CardTitle>
+                <CardTitle className="text-lg font-bold">{name}</CardTitle>
                 <CardDescription>{teacher}</CardDescription>
             </CardHeader>
             <CardContent className="mt-auto">
-                <Badge className="w-full">{room} · Bloco C</Badge>
+                <Badge className="bg-black-nassau w-full py-4">
+                    {room} · Bloco {block}
+                </Badge>
             </CardContent>
-            <div className="bg-green-nassau absolute top-0 left-0 h-full w-1" />
+            <div className="bg-green-nassau absolute top-1/2 left-0 h-2/3 w-1.5 -translate-y-1/2 rounded-full" />
         </Card>
     );
 }
 
-function formatDate(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+function EmptySchedule() {
+    return (
+        <Empty>
+            <EmptyMedia>
+                <Ghost className="text-apoio h-8 w-8" />
+            </EmptyMedia>
+            <EmptyTitle className="text-apoio">Nenhum horário disponível</EmptyTitle>
+            <EmptyDescription className="text-apoio">
+                Não há horários disponíveis para o período selecionado. Tente selecionar outro período ou registre um
+                novo.
+            </EmptyDescription>
+            <EmptyContent>
+                <Link to="/admin/cadastros/horarios">
+                    <Button className="bg-green-nassau hover:bg-green-nassau">Cadastrar horário</Button>
+                </Link>
+            </EmptyContent>
+        </Empty>
+    );
+}
 
-    return `${year}-${month}-${day}`;
+function CalendarSkeleton() {
+    const days = Array.from({ length: 6 });
+    const rows = Array.from({ length: 4 });
+
+    return (
+        <div className="mt-4.5">
+            <div className="grid h-full grid-cols-[80px_repeat(6,1fr)] grid-rows-[56px_repeat(4,1fr)] gap-2">
+                <div />
+                {days.map((_, index) => (
+                    <Skeleton key={index} className="h-full w-full rounded-md" />
+                ))}
+                {rows.map((_, rowIndex) => (
+                    <Fragment key={rowIndex}>
+                        <div className="flex flex-col items-center gap-1.5 pt-2">
+                            <Skeleton className="h-4 w-12" />
+                            <Skeleton className="h-3.5 w-10" />
+                        </div>
+                        {days.map((_, colIndex) => (
+                            <Skeleton key={colIndex} className="min-h-44 w-full rounded-xl" />
+                        ))}
+                    </Fragment>
+                ))}
+            </div>
+        </div>
+    );
 }
