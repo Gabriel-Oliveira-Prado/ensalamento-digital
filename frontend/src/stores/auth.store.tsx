@@ -1,16 +1,21 @@
 import { create } from "zustand";
 
 // Registra e apaga usuário da memória local.
+export type UserRole = "PROFESSOR" | "COORDENADOR" | "ADMINISTRADOR";
 
-type User = {
+export type User = {
+    id: number;
     email: string;
+    nome: string;
+    tipo: UserRole;
 };
 
 interface AuthStore {
     user: User | null;
     access: string | null;
     refresh: string | null;
-    login: (user: User, token: string, refresh: string) => void;
+    login: (token: string, refresh: string) => void;
+    setUser: (user: User) => void;
     logout: () => void;
 }
 
@@ -21,11 +26,12 @@ export const useAuthStore = create<AuthStore>((set) => ({
     user: null,
     access: currentAccess || null,
     refresh: currentRefresh || null,
-    login: (user, access, refresh) => {
+    login: (access, refresh) => {
         localStorage.setItem("access", access);
         localStorage.setItem("refresh", refresh);
-        set({ user, access, refresh });
+        set({ access, refresh });
     },
+    setUser: (user: User) => set({ user }),
     logout: () => {
         localStorage.removeItem("access");
         localStorage.removeItem("refresh");

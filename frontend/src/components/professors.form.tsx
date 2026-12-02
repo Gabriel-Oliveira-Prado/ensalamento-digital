@@ -1,5 +1,6 @@
-import { useCurrentUser, useUsers, type SystemUser } from "@/hooks/auth.hook";
+import { useMe, useUsers } from "@/hooks/auth.hook";
 import { useCreateProfessor, useProfessors, type Professor } from "@/hooks/professors.hook";
+import type { User } from "@/stores/auth.store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { UserCheckIcon } from "lucide-react";
@@ -49,7 +50,7 @@ const DEFAULT_VALUES: ProfessorFormValues = {
 export function ProfessorsForm() {
     const [isProfessorForm, setIsProfessorForm] = useState(false);
     const [search, setSearch] = useState("");
-    const { data: currentUser } = useCurrentUser();
+    const { data: currentUser } = useMe();
     const { data, isPending, error } = useProfessors();
 
     const canManageProfessors = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
@@ -167,7 +168,7 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
     }, [users, professors]);
 
     const usersById = useMemo(
-        () => new Map<number, SystemUser>(availableProfessorUsers.map((user) => [user.id, user])),
+        () => new Map<number, User>(availableProfessorUsers.map((user) => [user.id, user])),
         [availableProfessorUsers]
     );
 
