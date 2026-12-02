@@ -2,7 +2,7 @@ import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type Turno = "Manhã" | "Tarde" | "Noite";
+export type Turno = "Manhã" | "Noite";
 
 export interface Turma {
     id: number;

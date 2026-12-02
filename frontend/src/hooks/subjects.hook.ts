@@ -1,10 +1,11 @@
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Course } from "./courses.hook";
 
 export interface Subject {
     id: number;
-    curso: number;
+    curso: Course;
     nome: string;
     codigo: string | null;
     carga_horaria: number | null;
