@@ -1,16 +1,10 @@
-import { api } from "@/services/api";
 import type { Resource } from "@/hooks/resources.hook";
+import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Course } from "./courses.hook";
 
 export type ClassroomKind = "Laboratório" | "Sala de aula";
-
-export interface ClassroomCourse {
-    id: number;
-    nome: string;
-    sigla: string | null;
-    area: string;
-}
 
 export interface ClassroomType {
     id: number;
@@ -20,7 +14,7 @@ export interface ClassroomType {
     andar: string;
     capacidade: number;
     ativa: boolean;
-    cursos: ClassroomCourse[];
+    cursos: Course[];
     recursos: Resource[];
 }
 

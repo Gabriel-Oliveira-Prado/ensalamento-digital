@@ -88,9 +88,7 @@ export function TurmasForm() {
     const [selectedCourse, setSelectedCourse] = useState<string>(ALL_COURSES_VALUE);
     const [selectedTurno, setSelectedTurno] = useState<string>(ALL_TURNOS_VALUE);
     const { data, isPending, error } = useTurmas();
-    const { data: courses, isPending: isLoadingCourses } = useCourses();
-
-    const coursesById = useMemo(() => new Map(courses?.map((course) => [course.id, course])), [courses]);
+    const { data: courses } = useCourses();
 
     const courseFilterOptions = useMemo(() => {
         const sortedCourses = [...(courses ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -105,7 +103,7 @@ export function TurmasForm() {
         const normalizedQuery = normalizeText(search);
 
         return data.filter((turma) => {
-            if (selectedCourse !== ALL_COURSES_VALUE && String(turma.curso) !== selectedCourse) {
+            if (selectedCourse !== ALL_COURSES_VALUE && String(turma.curso.id) !== selectedCourse) {
                 return false;
             }
             if (selectedTurno !== ALL_TURNOS_VALUE && turma.turno !== selectedTurno) {
@@ -114,13 +112,12 @@ export function TurmasForm() {
 
             if (!normalizedQuery) return true;
 
-            const course = coursesById.get(turma.curso);
             const searchable = normalizeText(
-                `${course?.nome ?? ""} ${course?.sigla ?? ""} ${turma.periodo}º ${turma.turno} grupo ${turma.grupo}`
+                `${turma.curso?.nome ?? ""} ${turma.curso?.sigla ?? ""} ${turma.periodo}º ${turma.turno} grupo ${turma.grupo}`
             );
             return searchable.includes(normalizedQuery);
         });
-    }, [data, search, selectedCourse, selectedTurno, coursesById]);
+    }, [data, search, selectedCourse, selectedTurno]);
 
     const columns = useMemo<CrudTableColumn<Turma>[]>(
         () => [
@@ -129,23 +126,12 @@ export function TurmasForm() {
                 header: "Curso",
                 headerClassName: "pl-4",
                 cellClassName: "pl-4 font-bold",
-                cell: (turma) => {
-                    if (isLoadingCourses) {
-                        return (
-                            <div className="flex items-center gap-2">
-                                <Skeleton className="bg-foreground-nassau h-8 w-2 rounded-full" />
-                                <Skeleton className="bg-foreground-nassau h-5 w-40" />
-                            </div>
-                        );
-                    }
-                    const course = coursesById.get(turma.curso);
-                    return (
-                        <div className="flex items-center gap-2">
-                            <div className={cn("h-8 w-2 shrink-0 rounded-full", getAreaColor(course?.area))} />
-                            {course?.nome ?? `Curso #${turma.curso}`}
-                        </div>
-                    );
-                },
+                cell: (turma) => (
+                    <div className="flex items-center gap-2">
+                        <div className={cn("h-8 w-2 shrink-0 rounded-full", getAreaColor(turma.curso?.area))} />
+                        {turma.curso?.nome ?? "—"}
+                    </div>
+                ),
                 skeleton: (
                     <div className="flex items-center gap-2">
                         <Skeleton className="bg-foreground-nassau h-8 w-2 rounded-full" />
@@ -186,7 +172,7 @@ export function TurmasForm() {
                 skeletonClassName: "w-16",
             },
         ],
-        [coursesById, isLoadingCourses]
+        []
     );
 
     const hasActiveFilters =

@@ -8,8 +8,10 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination";
+import { useCourses } from "@/hooks/courses.hook";
+import { useSemesters } from "@/hooks/semesters.hook";
 import { usePageHeaderStore } from "@/stores/header.store";
-import { Calendar } from "@/utils/date";
+import { Calendar, formatDateRange } from "@/utils/date";
 import { useEffect, useState } from "react";
 
 export function HomePage() {
@@ -48,9 +50,13 @@ export function HomePage() {
         };
     }, [setPageHeader, resetPageHeader]);
 
+    const handleChangeWeek = (direction: number) => {
+        setCurrentDate((prev) => new Calendar(prev).changeWeek(direction));
+    };
+
     return (
         <div className="flex flex-1 flex-col">
-            <Header currentDate={currentDate} />
+            <Header currentDate={currentDate} onChangeWeek={handleChangeWeek} />
             <HomeCalendar currentDate={currentDate} />
         </div>
     );
@@ -62,59 +68,43 @@ const blocks = [
     { label: "B", value: "b" },
 ];
 
-const major = [
-    { label: "Todos", value: "all" },
-    { label: "ADS-2", value: "ads-2" },
-    { label: "CC-2", value: "cc-2" },
-];
-
-const semester = [
-    { label: "2026.2", value: "2026.2" },
-    { label: "2027.1", value: "2027.1" },
-];
-
-function Header({ currentDate }: { currentDate: Date }) {
+function Header({ currentDate, onChangeWeek }: { currentDate: Date; onChangeWeek: (direction: number) => void }) {
+    const { data: dataCourses } = useCourses();
+    const { data: dataSemesters } = useSemesters();
     const calendar = new Calendar(currentDate);
     const firstDay = calendar.daysOfWeek[0];
     const lastDay = calendar.daysOfWeek.at(-1)!;
     const rangeLabel = formatDateRange(firstDay, lastDay);
 
+    const courses = dataCourses?.map((c) => ({ label: c.sigla || c.nome, value: c.sigla || c.nome })) ?? [];
+    courses.unshift({ label: "Todos", value: "all" });
+    const semester =
+        dataSemesters?.map((s) => ({ label: `${s.ano}.${s.periodo}`, value: `${s.ano}.${s.periodo}` })) ?? [];
+    semester.unshift({ label: "Todos", value: "all" });
+
     return (
         <div className="flex gap-3">
             <InputSelect label="Bloco:" items={blocks} defaultValue={blocks[0].value} />
-            <InputSelect label="Curso:" items={major} defaultValue={major[0].value} />
+            <InputSelect label="Curso:" items={courses} defaultValue={courses[0].value} />
             <InputSelect label="Semestre:" items={semester} defaultValue={semester[0].value} />
             <Pagination className="ml-5 w-auto">
                 <PaginationContent>
                     <PaginationItem>
-                        <PaginationPrevious className="border-paragrafo/50 flex h-fit items-center justify-center rounded-full bg-white p-2.5!" />
+                        <PaginationPrevious
+                            onClick={() => onChangeWeek(-1)}
+                            className="border-paragrafo/50 flex h-fit cursor-pointer items-center justify-center rounded-full bg-white p-2.5!"
+                        />
                     </PaginationItem>
                     <span className="px-2 text-sm font-bold">{rangeLabel}</span>
                     <PaginationItem>
-                        <PaginationNext className="border-paragrafo/50 flex h-fit items-center justify-center rounded-full bg-white p-2.5!" />
+                        <PaginationNext
+                            onClick={() => onChangeWeek(1)}
+                            className="border-paragrafo/50 flex h-fit cursor-pointer items-center justify-center rounded-full bg-white p-2.5!"
+                        />
                     </PaginationItem>
                 </PaginationContent>
             </Pagination>
             <Button className="bg-green-nassau ml-auto h-11 w-full max-w-45 font-bold">Nova Alocação</Button>
         </div>
     );
-}
-
-function formatDateRange(startDate: Date, endDate: Date) {
-    const startMonth = startDate.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
-    const endMonth = endDate.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
-    const startDay = startDate.getDate();
-    const endDay = endDate.getDate();
-    const startYear = startDate.getFullYear();
-    const endYear = endDate.getFullYear();
-
-    if (startYear !== endYear) {
-        return `${startDay} ${startMonth} ${startYear} a ${endDay} ${endMonth} ${endYear}`;
-    }
-
-    if (startDate.getMonth() !== endDate.getMonth()) {
-        return `${startDay} ${startMonth} a ${endDay} ${endMonth} ${endYear}`;
-    }
-
-    return `${startDay} a ${endDay} ${endMonth} ${endYear}`;
 }

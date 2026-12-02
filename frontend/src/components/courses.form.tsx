@@ -13,7 +13,7 @@ import { Skeleton } from "./ui/skeleton";
 import { toast } from "./ui/toast";
 
 const ALL_AREAS_VALUE = "__all__";
-const TURNO_ORDER: Turno[] = ["Manhã", "Tarde", "Noite"];
+const TURNO_ORDER: Turno[] = ["Manhã", "Noite"];
 
 function normalizeText(value: string) {
     return value
@@ -67,10 +67,11 @@ export function CoursesForm() {
         const stats = new Map<number, { turnos: Set<Turno>; count: number }>();
 
         for (const turma of turmas ?? []) {
-            const current = stats.get(turma.curso) ?? { turnos: new Set<Turno>(), count: 0 };
+            const courseId = turma.curso.id;
+            const current = stats.get(courseId) ?? { turnos: new Set<Turno>(), count: 0 };
             current.turnos.add(turma.turno);
             current.count += 1;
-            stats.set(turma.curso, current);
+            stats.set(courseId, current);
         }
 
         const result = new Map<number, CourseTurmaStats>();

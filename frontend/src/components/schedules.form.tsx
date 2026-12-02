@@ -16,7 +16,7 @@ import { toast } from "./ui/toast";
 
 const ALL_DAYS_VALUE = "__all__";
 const ALL_TURNOS_VALUE = "__all__";
-const TURNO_OPTIONS: Turno[] = ["Manhã", "Tarde", "Noite"];
+const TURNO_OPTIONS: Turno[] = ["Manhã", "Noite"];
 
 const WEEKDAY_OPTIONS = [
     { value: "1", label: "Segunda-feira", short: "Seg" },
@@ -71,7 +71,6 @@ function formatDuration(start: string, end: string) {
 
 function getTurnoColor(turno: Turno) {
     if (turno === "Manhã") return "bg-gold-nassau";
-    if (turno === "Tarde") return "bg-green-nassau";
     return "bg-blue-nassau";
 }
 
@@ -86,7 +85,7 @@ const scheduleSchema = z
             .max(6, "Selecione um dia entre segunda e sábado."),
         hora_inicio: z.string().trim().regex(TIME_PATTERN, "Informe o horário de início."),
         hora_fim: z.string().trim().regex(TIME_PATTERN, "Informe o horário de término."),
-        turno: z.enum(["Manhã", "Tarde", "Noite"], {
+        turno: z.enum(["Manhã", "Noite"], {
             error: "Selecione o turno.",
         }),
     })
