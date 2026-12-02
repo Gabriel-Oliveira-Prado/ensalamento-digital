@@ -8,6 +8,8 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination";
+import { useCourses } from "@/hooks/courses.hook";
+import { useSemesters } from "@/hooks/semesters.hook";
 import { usePageHeaderStore } from "@/stores/header.store";
 import { Calendar, formatDateRange } from "@/utils/date";
 import { useEffect, useState } from "react";
@@ -62,22 +64,19 @@ const blocks = [
     { label: "B", value: "b" },
 ];
 
-const courses = [
-    { label: "Todos", value: "all" },
-    { label: "ADS-2", value: "ads-2" },
-    { label: "CC-2", value: "cc-2" },
-];
-
-const semester = [
-    { label: "2026.2", value: "2026.2" },
-    { label: "2027.1", value: "2027.1" },
-];
-
 function Header({ currentDate }: { currentDate: Date }) {
+    const { data: dataCourses } = useCourses();
+    const { data: dataSemesters } = useSemesters();
     const calendar = new Calendar(currentDate);
     const firstDay = calendar.daysOfWeek[0];
     const lastDay = calendar.daysOfWeek.at(-1)!;
     const rangeLabel = formatDateRange(firstDay, lastDay);
+
+    const courses = dataCourses?.map((c) => ({ label: c.sigla || c.nome, value: c.sigla || c.nome })) ?? [];
+    courses.unshift({ label: "Todos", value: "all" });
+    const semester =
+        dataSemesters?.map((s) => ({ label: `${s.ano}.${s.periodo}`, value: `${s.ano}.${s.periodo}` })) ?? [];
+    semester.unshift({ label: "Todos", value: "all" });
 
     return (
         <div className="flex gap-3">
