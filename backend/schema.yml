@@ -8,6 +8,41 @@ info:
     próprias alocações. O painel é público. As contas de desenvolvimento são criadas
     pelo comando criar_usuarios_teste.
 paths:
+  /api/auth/gestao/token/:
+    post:
+      operationId: auth_gestao_token_create
+      description: Autentica somente usuários ADMINISTRADOR ou COORDENADOR por e-mail
+        e senha. Retorna access e refresh no mesmo formato do login geral. Professores
+        com credenciais válidas recebem HTTP 401 e nenhum token. O login geral permanece
+        disponível em /api/auth/token/ para os demais clientes.
+      summary: Login da área de gestão
+      tags:
+      - Autenticação
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginCredenciaisRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginCredenciaisRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginCredenciaisRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPar'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroApi'
+          description: Credenciais inválidas ou perfil não autorizado para a gestão.
   /api/auth/token/:
     post:
       operationId: auth_token_create

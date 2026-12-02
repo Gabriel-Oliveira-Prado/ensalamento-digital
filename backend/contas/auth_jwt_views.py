@@ -4,6 +4,7 @@ from rest_framework_simplejwt.views import (
 )
 
 from .auth_jwt_serializers import (
+    LoginGestaoTokenObtainPairSerializer,
     LoginTokenObtainPairSerializer,
     RenovarTokenSerializer,
 )
@@ -42,6 +43,28 @@ from .schema import (
 )
 class LoginTokenObtainPairView(TokenObtainPairView):
     serializer_class = LoginTokenObtainPairSerializer
+
+
+@extend_schema(
+    tags=["Autenticação"],
+    summary="Login da área de gestão",
+    description=(
+        "Autentica somente usuários ADMINISTRADOR ou COORDENADOR por e-mail e senha. "
+        "Retorna access e refresh no mesmo formato do login geral. Professores com "
+        "credenciais válidas recebem HTTP 401 e nenhum token. O login geral permanece "
+        "disponível em /api/auth/token/ para os demais clientes."
+    ),
+    request=LoginCredenciaisSerializer,
+    responses={
+        200: TokenParSerializer,
+        401: OpenApiResponse(
+            response=ErroApiSerializer,
+            description="Credenciais inválidas ou perfil não autorizado para a gestão.",
+        ),
+    },
+)
+class LoginGestaoTokenObtainPairView(TokenObtainPairView):
+    serializer_class = LoginGestaoTokenObtainPairSerializer
 
 
 @extend_schema(

@@ -6,6 +6,8 @@ from rest_framework_simplejwt.serializers import (
     TokenRefreshSerializer,
 )
 
+from .models import Usuario
+
 
 class LoginTokenObtainPairSerializer(TokenObtainPairSerializer):
     """
@@ -16,13 +18,33 @@ class LoginTokenObtainPairSerializer(TokenObtainPairSerializer):
         try:
             return super().validate(attrs)
 
-        except AuthenticationFailed:
+        except AuthenticationFailed as exc:
+            if isinstance(exc.detail, dict) and {"erro", "detalhe"} <= exc.detail.keys():
+                raise
             raise AuthenticationFailed(
                 {
                     "erro": "credenciais_invalidas",
                     "detalhe": "E-mail ou senha inválidos.",
                 }
             )
+
+
+class LoginGestaoTokenObtainPairSerializer(LoginTokenObtainPairSerializer):
+    """Autentica a gestão e verifica o perfil antes de emitir tokens."""
+
+    @classmethod
+    def get_token(cls, user):
+        if user.tipo not in {
+            Usuario.TipoUsuario.ADMINISTRADOR,
+            Usuario.TipoUsuario.COORDENADOR,
+        }:
+            raise AuthenticationFailed(
+                {
+                    "erro": "perfil_nao_autorizado",
+                    "detalhe": "Este login é exclusivo para administradores e coordenadores.",
+                }
+            )
+        return super().get_token(user)
 
 
 class RenovarTokenSerializer(TokenRefreshSerializer):

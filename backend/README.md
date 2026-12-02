@@ -212,6 +212,31 @@ O projeto disponibiliza três recursos:
 
 No Swagger, faça login em `/api/auth/token/`, copie `access`, clique em **Authorize** e cole somente o token (sem escrever Bearer). A renovação usa `/api/auth/token/refresh/` com `{"refresh":"..."}`. O painel é público; as rotas de cadastro exigem JWT e autorização por perfil.
 
+### Login exclusivo da gestão
+
+`POST /api/auth/gestao/token/` recebe `email` e `password` e autentica somente
+usuários de tipo `ADMINISTRADOR` ou `COORDENADOR`.
+
+```json
+{"email": "gestor@example.test", "password": "senha-do-usuario"}
+```
+
+- Gestor com credenciais válidas: HTTP 200 com `access` e `refresh`.
+- Professor com credenciais válidas: HTTP 401 com `erro=perfil_nao_autorizado`,
+  sem gerar ou retornar tokens.
+- Credenciais inválidas: HTTP 401 com `erro=credenciais_invalidas`.
+- Campos obrigatórios ausentes: HTTP 400.
+
+O perfil é lido do usuário autenticado no banco. Enviar `tipo` no corpo não
+altera a autorização. A renovação dos tokens usa `/api/auth/token/refresh/`.
+O login geral `/api/auth/token/` continua disponível para professores e os
+clientes atuais; as permissões dos endpoints permanecem obrigatórias.
+
+A nova rota está documentada no Swagger. Para adotá-la na área administrativa,
+o cliente deve chamar `/auth/gestao/token/` usando a base de API terminada em
+`/api`. Esta alteração adiciona o endpoint e não troca automaticamente a rota
+usada pelo frontend ou mobile.
+
 Os schemas de login/renovação, respostas de atualização e troca, campos opcionais e filtros de painel/histórico são gerados a partir do contrato atual. A CI valida o schema e detecta alterações não regeneradas no `schema.yml`.
 
 ### Gerar e validar o schema
@@ -302,6 +327,7 @@ Veja [MIGRATIONS.md](MIGRATIONS.md) para atualizar bancos existentes, preparar d
 ## Rotas principais
 
 - `POST /api/auth/token/` — login JWT
+- `POST /api/auth/gestao/token/` — login JWT exclusivo de administrador e coordenador
 - `POST /api/auth/token/refresh/` — renovação do token
 - `/api/usuarios/` — usuários
 - `/api/ensalamento/` — cadastros e alocações

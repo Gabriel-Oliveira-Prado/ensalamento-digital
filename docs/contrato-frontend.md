@@ -44,6 +44,16 @@ emulador Expo e repetir o fluxo no ambiente publicado após o deploy.
 
 ## Campos e rotas dos cadastros
 
+### Login da área de gestão
+
+`POST /api/auth/gestao/token/` recebe `{email, password}` e retorna
+`{access, refresh}` para `ADMINISTRADOR` e `COORDENADOR`. Um `PROFESSOR` com
+credenciais válidas recebe HTTP 401 com `erro=perfil_nao_autorizado`, sem tokens.
+Credenciais inválidas retornam 401 e campos obrigatórios ausentes retornam 400.
+O login geral e a renovação existentes permanecem disponíveis. A adoção dessa
+rota pelo frontend é uma troca explícita no cliente; ela não altera a chamada
+de login dos clientes já existentes.
+
 O Swagger está disponível em /api/docs/, o schema em /api/schema/ e o ReDoc em /api/redoc/. Após publicar esta branch e aplicar as migrations, o responsável pelo ambiente pode executar `python manage.py criar_usuarios_teste` para criar as contas de professor/coordenação. Credenciais de desenvolvimento e opções de vínculo com aulas estão no [README do backend](../backend/README.md#usuários-de-teste-para-integração). No Swagger, o botão Authorize recebe somente o access token.
 
 Prefixo de domínio: /api/ensalamento/. Cadastros têm listagem/criação na rota da coleção e consulta/PUT/PATCH/DELETE na rota {id}/. Relações possuem listagem/criação e consulta/exclusão por ID.
