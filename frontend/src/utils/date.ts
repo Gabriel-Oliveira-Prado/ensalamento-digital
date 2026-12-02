@@ -39,3 +39,22 @@ export class Calendar {
         });
     }
 }
+
+export function formatDateRange(startDate: Date, endDate: Date) {
+    const startMonth = startDate.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+    const endMonth = endDate.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+    const startDay = startDate.getDate();
+    const endDay = endDate.getDate();
+    const startYear = startDate.getFullYear();
+    const endYear = endDate.getFullYear();
+
+    if (startYear !== endYear) {
+        return `${startDay} ${startMonth} ${startYear} a ${endDay} ${endMonth} ${endYear}`;
+    }
+
+    if (startDate.getMonth() !== endDate.getMonth()) {
+        return `${startDay} ${startMonth} a ${endDay} ${endMonth} ${endYear}`;
+    }
+
+    return `${startDay} a ${endDay} ${endMonth} ${endYear}`;
+}

@@ -9,7 +9,7 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination";
 import { usePageHeaderStore } from "@/stores/header.store";
-import { Calendar } from "@/utils/date";
+import { Calendar, formatDateRange } from "@/utils/date";
 import { useEffect, useState } from "react";
 
 export function HomePage() {
@@ -62,7 +62,7 @@ const blocks = [
     { label: "B", value: "b" },
 ];
 
-const major = [
+const courses = [
     { label: "Todos", value: "all" },
     { label: "ADS-2", value: "ads-2" },
     { label: "CC-2", value: "cc-2" },
@@ -82,7 +82,7 @@ function Header({ currentDate }: { currentDate: Date }) {
     return (
         <div className="flex gap-3">
             <InputSelect label="Bloco:" items={blocks} defaultValue={blocks[0].value} />
-            <InputSelect label="Curso:" items={major} defaultValue={major[0].value} />
+            <InputSelect label="Curso:" items={courses} defaultValue={courses[0].value} />
             <InputSelect label="Semestre:" items={semester} defaultValue={semester[0].value} />
             <Pagination className="ml-5 w-auto">
                 <PaginationContent>
@@ -98,23 +98,4 @@ function Header({ currentDate }: { currentDate: Date }) {
             <Button className="bg-green-nassau ml-auto h-11 w-full max-w-45 font-bold">Nova Alocação</Button>
         </div>
     );
-}
-
-function formatDateRange(startDate: Date, endDate: Date) {
-    const startMonth = startDate.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
-    const endMonth = endDate.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
-    const startDay = startDate.getDate();
-    const endDay = endDate.getDate();
-    const startYear = startDate.getFullYear();
-    const endYear = endDate.getFullYear();
-
-    if (startYear !== endYear) {
-        return `${startDay} ${startMonth} ${startYear} a ${endDay} ${endMonth} ${endYear}`;
-    }
-
-    if (startDate.getMonth() !== endDate.getMonth()) {
-        return `${startDay} ${startMonth} a ${endDay} ${endMonth} ${endYear}`;
-    }
-
-    return `${startDay} a ${endDay} ${endMonth} ${endYear}`;
 }

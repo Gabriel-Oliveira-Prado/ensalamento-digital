@@ -1,6 +1,6 @@
 import { useMe, useUsers } from "@/hooks/auth.hook";
 import { useCreateProfessor, useProfessors, type Professor } from "@/hooks/professors.hook";
-import type { User } from "@/stores/auth.store";
+import type { UserProfessor } from "@/stores/auth.store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { UserCheckIcon } from "lucide-react";
@@ -168,7 +168,7 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
     }, [users, professors]);
 
     const usersById = useMemo(
-        () => new Map<number, User>(availableProfessorUsers.map((user) => [user.id, user])),
+        () => new Map<number, UserProfessor>(availableProfessorUsers.map((user) => [user.id, user])),
         [availableProfessorUsers]
     );
 
@@ -304,8 +304,8 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
                                     if (!form.getValues("nome").trim() && selectedUser.nome) {
                                         form.setValue("nome", selectedUser.nome, { shouldValidate: true });
                                     }
-                                    if (!form.getValues("email").trim() && selectedUser.email) {
-                                        form.setValue("email", selectedUser.email, { shouldValidate: true });
+                                    if (!form.getValues("email").trim() && selectedUser.professor.email) {
+                                        form.setValue("email", selectedUser.professor.email, { shouldValidate: true });
                                     }
                                 }
                             }}
