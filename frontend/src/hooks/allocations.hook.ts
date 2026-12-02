@@ -14,15 +14,15 @@ export interface Allocation {
         id: number;
         nome: string;
     };
-    sala: ClassroomType;
-    turma: Turma;
+    sala: ClassroomType | null;
+    turma: Turma | null;
     disciplina: Subject;
     semestre: Semester;
     coordenador: {
-        id: 0;
+        id: number;
         nome: string;
-    };
-    aviso_capacidade: string;
+    } | null;
+    aviso_capacidade: string | null;
 }
 
 export type CreateAllocationPayload = Omit<Allocation, "id">;
