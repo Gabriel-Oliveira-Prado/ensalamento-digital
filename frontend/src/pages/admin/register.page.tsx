@@ -110,15 +110,15 @@ export function RegisterPage() {
     const activeKey = entities.some((entity) => entity.key === currentSegment) ? currentSegment : selectedKey;
 
     return (
-        <div className="flex-1 flex-col">
-            <ButtonGroup className="flex *:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-none!">
+        <div className="min-w-0 flex-1 flex-col">
+            <ButtonGroup className="flex w-full overflow-x-auto *:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-none!">
                 {entities.map((item) => {
                     const isActive = activeKey === item.key;
                     return (
                         <Link
                             key={item.key}
                             to={item.endpoint}
-                            className="text-apoio data-[active=true]:border-b-green-nassau data-[active=true]:text-black-nassau rounded-none border-b-4 border-b-transparent px-8 text-sm hover:bg-transparent data-[active=true]:font-bold"
+                            className="text-apoio data-[active=true]:border-b-green-nassau data-[active=true]:text-black-nassau shrink-0 rounded-none border-b-4 border-b-transparent px-4 py-1 text-sm hover:bg-transparent data-[active=true]:font-bold sm:px-8"
                             data-active={isActive}
                             onClick={() => handleClick(item)}
                         >
