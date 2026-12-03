@@ -12,6 +12,7 @@ import {
     SidebarMenuItem,
     SidebarRail,
 } from "@/components/ui/sidebar";
+import { useSwapRequests } from "@/hooks/requests.hook";
 import { useAuthStore } from "@/stores/auth.store";
 import { ArrowLeftRight, Calendar, Clock, LayoutGrid, LogOut, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -49,6 +50,8 @@ const menuItems: menuItemsType[] = [
 
 export function AppSidebar() {
     const location = useLocation();
+    const { data: requests } = useSwapRequests();
+    const pendingCount = (requests ?? []).filter((item) => item.status === "Pendente").length;
 
     return (
         <Sidebar>
@@ -84,6 +87,14 @@ export function AppSidebar() {
                                                 <span className="text-paragrafo text-sm font-normal group-data-active:font-bold group-data-active:text-white">
                                                     {item.label}
                                                 </span>
+                                                {item.to === "solicitacoes" && pendingCount > 0 && (
+                                                    <span
+                                                        aria-label={`${pendingCount} solicitações pendentes`}
+                                                        className="bg-red-nassau ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold text-white"
+                                                    >
+                                                        {pendingCount > 99 ? "99+" : pendingCount}
+                                                    </span>
+                                                )}
                                             </Link>
                                         }
                                     ></SidebarMenuButton>
