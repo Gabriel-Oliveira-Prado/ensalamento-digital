@@ -27,7 +27,7 @@ type Field = {
 };
 const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const names = (rows: Named[]) => rows.map(({ id, nome }) => ({ id, label: nome }));
-const selectClass = "rounded border bg-white p-2";
+const selectClass = "border-input h-10 w-full rounded-lg border bg-white px-3 text-sm";
 
 export function AllocationForm({
     allocation,
@@ -135,19 +135,15 @@ export function AllocationForm({
     }
 
     return (
-        <section
-            className="my-4 rounded border bg-white p-4"
-            aria-label={swapping ? "Trocar alocação" : "Nova alocação"}
-        >
-            <h2 className="mb-3 font-bold">{allocation ? `Trocar ${allocation.disciplina.nome}` : "Nova alocação"}</h2>
+        <section aria-label={swapping ? "Trocar alocação" : "Nova alocação"}>
             {options.isPending && <p role="status">Carregando opções…</p>}
             {options.isError && (
                 <button onClick={() => void options.refetch()}>Falha ao carregar opções. Tentar novamente</button>
             )}
             {options.data && (
-                <form onSubmit={submit} className="grid gap-3 md:grid-cols-3">
+                <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
                     {fields.map((field) => (
-                        <label key={field.name} className="grid gap-1">
+                        <label key={field.name} className="grid gap-1.5 text-sm font-bold">
                             {field.label}
                             <select
                                 className={selectClass}
@@ -167,24 +163,31 @@ export function AllocationForm({
                         </label>
                     ))}
                     {swapping && (
-                        <label className="grid gap-1">
+                        <label className="grid gap-1.5 text-sm font-bold sm:col-span-2">
                             Motivo
-                            <textarea name="motivo" required className={selectClass} />
+                            <textarea
+                                name="motivo"
+                                required
+                                rows={3}
+                                className={selectClass + " h-auto py-2 font-normal"}
+                            />
                         </label>
                     )}
                     {error && (
-                        <p role="alert" className="text-red-700 md:col-span-3">
+                        <p role="alert" className="text-sm text-red-700 sm:col-span-2">
                             {error}
                         </p>
                     )}
-                    <Button type="submit" disabled={save.isPending}>
-                        Salvar
-                    </Button>
+                    <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" disabled={save.isPending} onClick={onClose}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" disabled={save.isPending}>
+                            Salvar
+                        </Button>
+                    </div>
                 </form>
             )}
-            <Button className="mt-3" variant="outline" disabled={save.isPending} onClick={onClose}>
-                Cancelar
-            </Button>
         </section>
     );
 }
