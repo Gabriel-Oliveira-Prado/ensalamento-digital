@@ -22,6 +22,11 @@ export type CreateClassroomPayload = Omit<ClassroomType, "id" | "cursos" | "recu
     recursos: number[];
 };
 
+export type UpdateClassroomPayload = {
+    id: number;
+    data: Partial<CreateClassroomPayload>;
+};
+
 export function useClassrooms() {
     const access = useAuthStore((s) => s.access);
 
@@ -47,6 +52,37 @@ export function useCreateClassroom() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+        },
+    });
+}
+
+export function useUpdateClassroom() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, data }: UpdateClassroomPayload) => {
+            const res = await api.patch<ClassroomType>(`/ensalamento/salas/${id}/`, data);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+            queryClient.invalidateQueries({ queryKey: ["allocations"] });
+            queryClient.invalidateQueries({ queryKey: ["alocacoes"] });
+        },
+    });
+}
+
+export function useDeleteClassroom() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/ensalamento/salas/${id}/`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+            queryClient.invalidateQueries({ queryKey: ["allocations"] });
+            queryClient.invalidateQueries({ queryKey: ["alocacoes"] });
         },
     });
 }

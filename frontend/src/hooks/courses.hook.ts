@@ -11,6 +11,11 @@ export interface Course {
 
 export type CreateCoursePayload = Omit<Course, "id">;
 
+export type UpdateCoursePayload = {
+    id: number;
+    data: Partial<CreateCoursePayload>;
+};
+
 export function useCourses() {
     const access = useAuthStore((s) => s.access);
 
@@ -36,6 +41,39 @@ export function useCreateCourse() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["courses"] });
+        },
+    });
+}
+
+export function useUpdateCourse() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, data }: UpdateCoursePayload) => {
+            const res = await api.patch<Course>(`/ensalamento/cursos/${id}/`, data);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["courses"] });
+            queryClient.invalidateQueries({ queryKey: ["subjects"] });
+            queryClient.invalidateQueries({ queryKey: ["turmas"] });
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+        },
+    });
+}
+
+export function useDeleteCourse() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/ensalamento/cursos/${id}/`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["courses"] });
+            queryClient.invalidateQueries({ queryKey: ["subjects"] });
+            queryClient.invalidateQueries({ queryKey: ["turmas"] });
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
         },
     });
 }

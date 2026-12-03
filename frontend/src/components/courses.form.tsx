@@ -1,14 +1,24 @@
-import { useCourses, useCreateCourse, type Course } from "@/hooks/courses.hook";
+import { useMe } from "@/hooks/auth.hook";
+import { useCourses, useCreateCourse, useDeleteCourse, useUpdateCourse, type Course } from "@/hooks/courses.hook";
 import { useTurmas, type Turno } from "@/hooks/turmas.hook";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { cn } from "cn";
 import { GraduationCapIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { InputText } from "./input.text";
-import { CrudFilterSelect, CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFilterSelect,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
 import { Skeleton } from "./ui/skeleton";
 import { toast } from "./ui/toast";
 
@@ -51,6 +61,15 @@ const DEFAULT_VALUES: CourseFormValues = {
     area: "",
 };
 
+function toFormValues(course: Course | null): CourseFormValues {
+    if (!course) return DEFAULT_VALUES;
+    return {
+        nome: course.nome,
+        sigla: course.sigla ?? "",
+        area: course.area,
+    };
+}
+
 interface CourseTurmaStats {
     turnos: Turno[];
     turmasCount: number;
@@ -58,10 +77,18 @@ interface CourseTurmaStats {
 
 export function CoursesForm() {
     const [isCourseForm, setIsCourseForm] = useState(false);
+    const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+    const [viewingCourse, setViewingCourse] = useState<Course | null>(null);
+    const [deletingCourse, setDeletingCourse] = useState<Course | null>(null);
     const [search, setSearch] = useState("");
     const [selectedArea, setSelectedArea] = useState<string>(ALL_AREAS_VALUE);
+
+    const { data: currentUser } = useMe();
     const { data, isPending, error } = useCourses();
     const { data: turmas, isPending: isLoadingTurmas, error: turmasError } = useTurmas();
+    const { mutate: deleteCourse, isPending: isDeleting } = useDeleteCourse();
+
+    const canManage = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
 
     const turmaStatsByCourse = useMemo(() => {
         const stats = new Map<number, { turnos: Set<Turno>; count: number }>();
@@ -172,8 +199,8 @@ export function CoursesForm() {
             {
                 id: "turmas",
                 header: "Turmas",
-                headerClassName: "w-28 pr-4",
-                cellClassName: "pr-4 font-bold",
+                headerClassName: "w-28",
+                cellClassName: "font-bold",
                 cell: (course) => {
                     if (isLoadingTurmas) {
                         return <Skeleton className="bg-foreground-nassau h-5 w-10" />;
@@ -196,51 +223,164 @@ export function CoursesForm() {
         setSelectedArea(ALL_AREAS_VALUE);
     };
 
-    return (
-        <CrudLayout isFormOpen={isCourseForm}>
-            <CrudTableCard
-                data={filteredCourses}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar curso ou sigla"
-                filters={
-                    <CrudFilterSelect
-                        options={areaFilterOptions}
-                        value={selectedArea}
-                        onValueChange={setSelectedArea}
-                        ariaLabel="Filtrar por área"
-                    />
+    const handleNewAction = () => {
+        if (!canManage) return;
+        if (editingCourse) {
+            setEditingCourse(null);
+            setIsCourseForm(true);
+            return;
+        }
+        setIsCourseForm((prev) => !prev);
+    };
+
+    const handleEditCourse = (course: Course) => {
+        setEditingCourse(course);
+        setIsCourseForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingCourse(null);
+        setIsCourseForm(false);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingCourse) return;
+        const target = deletingCourse;
+        deleteCourse(target.id, {
+            onSuccess: () => {
+                if (editingCourse?.id === target.id) {
+                    handleCloseForm();
                 }
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Novo curso"
-                onAction={() => setIsCourseForm((prev) => !prev)}
-                emptyState={{
-                    icon: <GraduationCapIcon />,
-                    title: "Sem cursos registrados",
-                    description: "Não foi possível encontrar registros de curso. Crie um ou reinicie a página.",
+                setDeletingCourse(null);
+                toast.add({
+                    title: "Curso excluído",
+                    description: `O curso "${target.nome}" foi removido com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingCourse(null);
+                toast.add({
+                    title: "Erro ao excluir curso",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir o curso."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
+    return (
+        <>
+            <CrudLayout isFormOpen={canManage && isCourseForm}>
+                <CrudTableCard
+                    data={filteredCourses}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar curso ou sigla"
+                    filters={
+                        <CrudFilterSelect
+                            options={areaFilterOptions}
+                            value={selectedArea}
+                            onValueChange={setSelectedArea}
+                            ariaLabel="Filtrar por área"
+                        />
+                    }
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Novo curso"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManage}
+                    rowClassName={(course) => (editingCourse?.id === course.id ? "bg-green-nassau/5" : undefined)}
+                    rowActions={(course) => (
+                        <CrudRowActions
+                            itemLabel={`curso ${course.nome}`}
+                            canManage={canManage}
+                            onView={() => setViewingCourse(course)}
+                            onEdit={() => handleEditCourse(course)}
+                            onDelete={() => setDeletingCourse(course)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <GraduationCapIcon />,
+                        title: "Sem cursos registrados",
+                        description: "Não foi possível encontrar registros de curso. Crie um ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhum curso encontrado",
+                        description: "Tente ajustar o termo de busca ou selecionar outra área.",
+                    }}
+                />
+
+                {canManage && (
+                    <CourseFormCard
+                        key={editingCourse ? `edit-${editingCourse.id}` : "create"}
+                        editingCourse={editingCourse}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingCourse)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingCourse(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhum curso encontrado",
-                    description: "Tente ajustar o termo de busca ou selecionar outra área.",
-                }}
+                title={viewingCourse?.nome ?? "Detalhes do curso"}
+                description="Informações completas do curso cadastrado."
+                onEdit={canManage && viewingCourse ? () => handleEditCourse(viewingCourse) : undefined}
+                fields={
+                    viewingCourse
+                        ? [
+                              { label: "Curso", value: viewingCourse.nome },
+                              { label: "Sigla", value: viewingCourse.sigla || "—" },
+                              { label: "Área", value: viewingCourse.area },
+                              {
+                                  label: "Turnos com turmas",
+                                  value: turmaStatsByCourse.get(viewingCourse.id)?.turnos.join(", ") || "—",
+                              },
+                              {
+                                  label: "Turmas vinculadas",
+                                  value: turmaStatsByCourse.get(viewingCourse.id)?.turmasCount ?? 0,
+                              },
+                          ]
+                        : []
+                }
             />
 
-            <NewCourseCard onClose={() => setIsCourseForm(false)} />
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingCourse)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingCourse(null);
+                }}
+                title="Excluir curso"
+                description={
+                    <>
+                        Tem certeza que deseja excluir o curso <strong>{deletingCourse?.nome}</strong>? Essa ação não
+                        poderá ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewCourseCard({ onClose }: { onClose: () => void }) {
-    const { mutate: createCourse, isPending: isSaving } = useCreateCourse();
+function CourseFormCard({ editingCourse, onClose }: { editingCourse: Course | null; onClose: () => void }) {
+    const isEditing = Boolean(editingCourse);
+    const { mutate: createCourse, isPending: isCreating } = useCreateCourse();
+    const { mutate: updateCourse, isPending: isUpdating } = useUpdateCourse();
+    const isSaving = isCreating || isUpdating;
+
+    const initialValues = useMemo(() => toFormValues(editingCourse), [editingCourse]);
 
     const form = useForm<CourseFormValues>({
         resolver: zodResolver(courseSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: initialValues,
         mode: "onChange",
     });
 
@@ -249,59 +389,71 @@ function NewCourseCard({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        const fieldNames: (keyof CourseFormValues)[] = ["nome", "sigla", "area"];
+        if (applyApiFormErrors(err, form.setError, fieldNames)) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar curso" : "Erro ao salvar curso",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar o curso. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar o curso. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: CourseFormValues) => {
-        createCourse(
-            {
-                nome: values.nome,
-                sigla: values.sigla || null,
-                area: values.area,
+        const payload = {
+            nome: values.nome,
+            sigla: values.sigla || null,
+            area: values.area,
+        };
+
+        if (editingCourse) {
+            updateCourse(
+                { id: editingCourse.id, data: payload },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Curso atualizado",
+                            description: `O curso "${updated.nome}" foi atualizado com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
+        createCourse(payload, {
+            onSuccess: (created) => {
+                toast.add({
+                    title: "Curso cadastrado",
+                    description: `O curso "${created.nome}" foi salvo com sucesso.`,
+                    type: "success",
+                });
+                form.reset(DEFAULT_VALUES);
+                onClose();
             },
-            {
-                onSuccess: (created) => {
-                    toast.add({
-                        title: "Curso cadastrado",
-                        description: `O curso "${created.nome}" foi salvo com sucesso.`,
-                        type: "success",
-                    });
-                    form.reset(DEFAULT_VALUES);
-                    onClose();
-                },
-                onError: (err) => {
-                    if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                        const data = err.response.data as Record<string, string | string[]>;
-                        const fieldNames: (keyof CourseFormValues)[] = ["nome", "sigla", "area"];
-
-                        let hasFieldError = false;
-                        for (const field of fieldNames) {
-                            const rawError = data[field];
-                            if (rawError) {
-                                const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                                form.setError(field, { message });
-                                hasFieldError = true;
-                            }
-                        }
-
-                        if (hasFieldError) return;
-                    }
-
-                    toast.add({
-                        title: "Erro ao salvar curso",
-                        description: "Não foi possível cadastrar o curso. Verifique os dados e tente novamente.",
-                        type: "error",
-                    });
-                },
-            }
-        );
+            onError: handleError,
+        });
     };
 
     return (
         <CrudFormCard
-            title="Novo curso"
-            description="Informe os dados básicos do curso."
+            title={isEditing ? "Editar curso" : "Novo curso"}
+            description={isEditing ? "Atualize os dados básicos do curso." : "Informe os dados básicos do curso."}
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar curso"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar curso"}
         >
             <InputText
                 name="nome"

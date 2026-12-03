@@ -1,13 +1,29 @@
+import { useMe } from "@/hooks/auth.hook";
 import { useClassrooms } from "@/hooks/classroom.hook";
-import { useCreateResource, useResources, type Resource } from "@/hooks/resources.hook";
+import {
+    useCreateResource,
+    useDeleteResource,
+    useResources,
+    useUpdateResource,
+    type Resource,
+} from "@/hooks/resources.hook";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { PackageIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { InputText } from "./input.text";
-import { CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
+import { Badge } from "./ui/badge";
 import { Skeleton } from "./ui/skeleton";
 import { toast } from "./ui/toast";
 
@@ -31,18 +47,28 @@ const DEFAULT_VALUES: ResourceFormValues = {
 
 export function ResourcesForm() {
     const [isResourceForm, setIsResourceForm] = useState(false);
+    const [editingResource, setEditingResource] = useState<Resource | null>(null);
+    const [viewingResource, setViewingResource] = useState<Resource | null>(null);
+    const [deletingResource, setDeletingResource] = useState<Resource | null>(null);
     const [search, setSearch] = useState("");
+
+    const { data: currentUser } = useMe();
     const { data, isPending, error } = useResources();
     const { data: classrooms, isPending: isLoadingClassrooms, error: classroomsError } = useClassrooms();
+    const { mutate: deleteResource, isPending: isDeleting } = useDeleteResource();
 
-    const roomCountByResource = useMemo(() => {
-        const counts = new Map<number, number>();
+    const canManage = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
+
+    const roomsByResource = useMemo(() => {
+        const map = new Map<number, string[]>();
         for (const room of classrooms ?? []) {
             for (const resourceId of new Set(room.recursos.map((resource) => resource.id))) {
-                counts.set(resourceId, (counts.get(resourceId) ?? 0) + 1);
+                const list = map.get(resourceId) ?? [];
+                list.push(room.nome);
+                map.set(resourceId, list);
             }
         }
-        return counts;
+        return map;
     }, [classrooms]);
 
     const filteredResources = useMemo(() => {
@@ -76,8 +102,8 @@ export function ResourcesForm() {
             {
                 id: "salas",
                 header: "Salas",
-                headerClassName: "w-36 pr-4",
-                cellClassName: "pr-4 font-bold",
+                headerClassName: "w-36",
+                cellClassName: "font-bold",
                 cell: (resource) => {
                     if (isLoadingClassrooms) {
                         return <Skeleton className="bg-foreground-nassau h-5 w-10" />;
@@ -85,12 +111,12 @@ export function ResourcesForm() {
                     if (classroomsError) {
                         return "—";
                     }
-                    return roomCountByResource.get(resource.id) ?? 0;
+                    return roomsByResource.get(resource.id)?.length ?? 0;
                 },
                 skeletonClassName: "w-10",
             },
         ],
-        [roomCountByResource, isLoadingClassrooms, classroomsError]
+        [roomsByResource, isLoadingClassrooms, classroomsError]
     );
 
     const hasActiveFilters = search.trim().length > 0;
@@ -99,43 +125,162 @@ export function ResourcesForm() {
         setSearch("");
     };
 
+    const handleNewAction = () => {
+        if (!canManage) return;
+        if (editingResource) {
+            setEditingResource(null);
+            setIsResourceForm(true);
+            return;
+        }
+        setIsResourceForm((prev) => !prev);
+    };
+
+    const handleEditResource = (resource: Resource) => {
+        setEditingResource(resource);
+        setIsResourceForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingResource(null);
+        setIsResourceForm(false);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingResource) return;
+        const target = deletingResource;
+        deleteResource(target.id, {
+            onSuccess: () => {
+                if (editingResource?.id === target.id) {
+                    handleCloseForm();
+                }
+                setDeletingResource(null);
+                toast.add({
+                    title: "Recurso excluído",
+                    description: `O recurso "${target.nome}" foi removido com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingResource(null);
+                toast.add({
+                    title: "Erro ao excluir recurso",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir o recurso."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
     return (
-        <CrudLayout isFormOpen={isResourceForm}>
-            <CrudTableCard
-                data={filteredResources}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar recurso"
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Novo recurso"
-                onAction={() => setIsResourceForm((prev) => !prev)}
-                emptyState={{
-                    icon: <PackageIcon />,
-                    title: "Sem recursos registrados",
-                    description: "Não foi possível encontrar registros de recurso. Crie um ou reinicie a página.",
+        <>
+            <CrudLayout isFormOpen={canManage && isResourceForm}>
+                <CrudTableCard
+                    data={filteredResources}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar recurso"
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Novo recurso"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManage}
+                    rowClassName={(resource) => (editingResource?.id === resource.id ? "bg-green-nassau/5" : undefined)}
+                    rowActions={(resource) => (
+                        <CrudRowActions
+                            itemLabel={`recurso ${resource.nome}`}
+                            canManage={canManage}
+                            onView={() => setViewingResource(resource)}
+                            onEdit={() => handleEditResource(resource)}
+                            onDelete={() => setDeletingResource(resource)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <PackageIcon />,
+                        title: "Sem recursos registrados",
+                        description: "Não foi possível encontrar registros de recurso. Crie um ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhum recurso encontrado",
+                        description: "Tente ajustar o termo de busca.",
+                    }}
+                />
+
+                {canManage && (
+                    <ResourceFormCard
+                        key={editingResource ? `edit-${editingResource.id}` : "create"}
+                        editingResource={editingResource}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingResource)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingResource(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhum recurso encontrado",
-                    description: "Tente ajustar o termo de busca.",
-                }}
+                title={viewingResource?.nome ?? "Detalhes do recurso"}
+                description="Informações do recurso cadastrado."
+                onEdit={canManage && viewingResource ? () => handleEditResource(viewingResource) : undefined}
+                fields={
+                    viewingResource
+                        ? [
+                              { label: "Recurso", value: viewingResource.nome },
+                              {
+                                  label: "Quantidade de salas",
+                                  value: roomsByResource.get(viewingResource.id)?.length ?? 0,
+                              },
+                              {
+                                  label: "Salas com o recurso",
+                                  value: roomsByResource.get(viewingResource.id)?.length ? (
+                                      <div className="flex flex-wrap gap-1">
+                                          {roomsByResource.get(viewingResource.id)!.map((roomName) => (
+                                              <Badge className="bg-green-nassau/65 px-3" key={roomName}>
+                                                  {roomName}
+                                              </Badge>
+                                          ))}
+                                      </div>
+                                  ) : (
+                                      "—"
+                                  ),
+                              },
+                          ]
+                        : []
+                }
             />
 
-            <NewResourceCard onClose={() => setIsResourceForm(false)} />
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingResource)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingResource(null);
+                }}
+                title="Excluir recurso"
+                description={
+                    <>
+                        Tem certeza que deseja excluir o recurso <strong>{deletingResource?.nome}</strong>? Essa ação
+                        não poderá ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewResourceCard({ onClose }: { onClose: () => void }) {
-    const { mutate: createResource, isPending: isSaving } = useCreateResource();
+function ResourceFormCard({ editingResource, onClose }: { editingResource: Resource | null; onClose: () => void }) {
+    const isEditing = Boolean(editingResource);
+    const { mutate: createResource, isPending: isCreating } = useCreateResource();
+    const { mutate: updateResource, isPending: isUpdating } = useUpdateResource();
+    const isSaving = isCreating || isUpdating;
 
     const form = useForm<ResourceFormValues>({
         resolver: zodResolver(resourceSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: editingResource ? { nome: editingResource.nome } : DEFAULT_VALUES,
         mode: "onChange",
     });
 
@@ -144,7 +289,42 @@ function NewResourceCard({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        if (applyApiFormErrors(err, form.setError, ["nome"])) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar recurso" : "Erro ao salvar recurso",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar o recurso. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar o recurso. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: ResourceFormValues) => {
+        if (editingResource) {
+            updateResource(
+                { id: editingResource.id, data: values },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Recurso atualizado",
+                            description: `O recurso "${updated.nome}" foi atualizado com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
         createResource(values, {
             onSuccess: (created) => {
                 toast.add({
@@ -155,34 +335,20 @@ function NewResourceCard({ onClose }: { onClose: () => void }) {
                 form.reset(DEFAULT_VALUES);
                 onClose();
             },
-            onError: (err) => {
-                if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                    const data = err.response.data as Record<string, string | string[]>;
-                    const rawError = data.nome;
-                    if (rawError) {
-                        const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                        form.setError("nome", { message });
-                        return;
-                    }
-                }
-
-                toast.add({
-                    title: "Erro ao salvar recurso",
-                    description: "Não foi possível cadastrar o recurso. Verifique os dados e tente novamente.",
-                    type: "error",
-                });
-            },
+            onError: handleError,
         });
     };
 
     return (
         <CrudFormCard
-            title="Novo recurso"
-            description="Cadastre um recurso disponível nas salas."
+            title={isEditing ? "Editar recurso" : "Novo recurso"}
+            description={
+                isEditing ? "Atualize o nome do recurso disponível." : "Cadastre um recurso disponível nas salas."
+            }
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar recurso"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar recurso"}
         >
             <InputText
                 name="nome"

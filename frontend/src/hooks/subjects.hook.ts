@@ -18,6 +18,11 @@ export type CreateSubjectPayload = Omit<Subject, "id" | "curso" | "recursos"> & 
     recursos: number[];
 };
 
+export type UpdateSubjectPayload = {
+    id: number;
+    data: Partial<CreateSubjectPayload>;
+};
+
 export function useSubjects() {
     const access = useAuthStore((s) => s.access);
 
@@ -43,6 +48,37 @@ export function useCreateSubject() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["subjects"] });
+        },
+    });
+}
+
+export function useUpdateSubject() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, data }: UpdateSubjectPayload) => {
+            const res = await api.patch<Subject>(`/ensalamento/disciplinas/${id}/`, data);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["subjects"] });
+            queryClient.invalidateQueries({ queryKey: ["allocations"] });
+            queryClient.invalidateQueries({ queryKey: ["alocacoes"] });
+        },
+    });
+}
+
+export function useDeleteSubject() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/ensalamento/disciplinas/${id}/`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["subjects"] });
+            queryClient.invalidateQueries({ queryKey: ["allocations"] });
+            queryClient.invalidateQueries({ queryKey: ["alocacoes"] });
         },
     });
 }

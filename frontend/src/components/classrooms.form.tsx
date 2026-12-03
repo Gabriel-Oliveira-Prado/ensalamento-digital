@@ -1,15 +1,31 @@
-import { useClassrooms, useCreateClassroom, type ClassroomType } from "@/hooks/classroom.hook";
+import { useMe } from "@/hooks/auth.hook";
+import {
+    useClassrooms,
+    useCreateClassroom,
+    useDeleteClassroom,
+    useUpdateClassroom,
+    type ClassroomType,
+} from "@/hooks/classroom.hook";
 import { useResources } from "@/hooks/resources.hook";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { getColor } from "@/utils/class.types.colors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { cn } from "cn";
-import { School2Icon } from "lucide-react";
+import { Power, PowerOff, School2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { InputText } from "./input.text";
-import { CrudFilterSelect, CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFilterSelect,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
 import { Badge } from "./ui/badge";
 import { Field, FieldDescription, FieldError, FieldLabel } from "./ui/field";
 import { Input } from "./ui/input";
@@ -21,7 +37,7 @@ const MAX_CAPACIDADE = 2147483647;
 const NO_BLOCK_VALUE = "__none__";
 const ALL_BLOCKS_VALUE = "__all__";
 
-const BLOCK_OPTIONS = [
+const BASE_BLOCK_OPTIONS = [
     { label: "Sem bloco", value: NO_BLOCK_VALUE },
     { label: "Bloco A", value: "A" },
     { label: "Bloco B", value: "B" },
@@ -38,6 +54,11 @@ function normalizeText(value: string) {
 const ROOM_TYPE_OPTIONS = [
     { label: "Sala de aula", value: "Sala de aula" },
     { label: "Laboratório", value: "Laboratório" },
+] as const;
+
+const ROOM_STATUS_OPTIONS = [
+    { label: "Ativa", value: true },
+    { label: "Inativa", value: false },
 ] as const;
 
 const classroomSchema = z.object({
@@ -72,28 +93,60 @@ const DEFAULT_VALUES: ClassroomFormValues = {
     recursos: [],
 };
 
+function toFormValues(room: ClassroomType | null): ClassroomFormValues {
+    if (!room) return DEFAULT_VALUES;
+    return {
+        nome: room.nome,
+        bloco: room.bloco ?? null,
+        tipo: room.tipo,
+        andar: room.andar,
+        capacidade: room.capacidade,
+        ativa: room.ativa,
+        recursos: room.recursos.map((r) => r.id),
+    };
+}
+
 export function ClassroomsForm() {
     const [isRoomForm, setIsRoomForm] = useState(false);
+    const [editingRoom, setEditingRoom] = useState<ClassroomType | null>(null);
+    const [viewingRoom, setViewingRoom] = useState<ClassroomType | null>(null);
+    const [deletingRoom, setDeletingRoom] = useState<ClassroomType | null>(null);
     const [search, setSearch] = useState("");
     const [selectedBlock, setSelectedBlock] = useState<string>(ALL_BLOCKS_VALUE);
-    const { data, isPending, error } = useClassrooms();
 
-    const blockFilterOptions = useMemo(() => {
-        const knownBlocks = new Set(BLOCK_OPTIONS.filter((b) => b.value !== NO_BLOCK_VALUE).map((b) => b.value));
+    const { data: currentUser } = useMe();
+    const { data, isPending, error } = useClassrooms();
+    const { mutate: updateClassroom, isPending: isToggling } = useUpdateClassroom();
+    const { mutate: deleteClassroom, isPending: isDeleting } = useDeleteClassroom();
+
+    const canManage = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
+
+    const knownSortedBlocks = useMemo(() => {
+        const knownBlocks = new Set(BASE_BLOCK_OPTIONS.filter((b) => b.value !== NO_BLOCK_VALUE).map((b) => b.value));
         for (const room of data ?? []) {
             if (room.bloco?.trim()) {
                 knownBlocks.add(room.bloco.trim());
             }
         }
-
-        const sortedBlocks = Array.from(knownBlocks).sort((a, b) => a.localeCompare(b, "pt-BR"));
-
-        return [
-            { label: "Todos os blocos", value: ALL_BLOCKS_VALUE },
-            ...sortedBlocks.map((bloco) => ({ label: `Bloco ${bloco}`, value: bloco })),
-            { label: "Sem bloco", value: NO_BLOCK_VALUE },
-        ];
+        return Array.from(knownBlocks).sort((a, b) => a.localeCompare(b, "pt-BR"));
     }, [data]);
+
+    const blockFilterOptions = useMemo(
+        () => [
+            { label: "Todos os blocos", value: ALL_BLOCKS_VALUE },
+            ...knownSortedBlocks.map((bloco) => ({ label: `Bloco ${bloco}`, value: bloco })),
+            { label: "Sem bloco", value: NO_BLOCK_VALUE },
+        ],
+        [knownSortedBlocks]
+    );
+
+    const formBlockOptions = useMemo(
+        () => [
+            { label: "Sem bloco", value: NO_BLOCK_VALUE },
+            ...knownSortedBlocks.map((bloco) => ({ label: `Bloco ${bloco}`, value: bloco })),
+        ],
+        [knownSortedBlocks]
+    );
 
     const filteredClassrooms = useMemo(() => {
         if (!data) return [];
@@ -168,15 +221,18 @@ export function ClassroomsForm() {
                 id: "recursos",
                 header: "Recursos",
                 headerClassName: "pl-4",
-                cell: (room) => (
-                    <div className="flex flex-wrap gap-1">
-                        {room.recursos.map((resource) => (
-                            <Badge className="bg-green-nassau/65 px-3" key={resource.id}>
-                                {resource.nome}
-                            </Badge>
-                        ))}
-                    </div>
-                ),
+                cell: (room) =>
+                    room.recursos.length ? (
+                        <div className="flex flex-wrap gap-1">
+                            {room.recursos.map((resource) => (
+                                <Badge className="bg-green-nassau/65 px-3" key={resource.id}>
+                                    {resource.nome}
+                                </Badge>
+                            ))}
+                        </div>
+                    ) : (
+                        <span className="text-apoio">—</span>
+                    ),
                 skeleton: (
                     <div className="flex gap-1">
                         <Skeleton className="bg-foreground-nassau h-5 w-16 rounded-full" />
@@ -186,14 +242,17 @@ export function ClassroomsForm() {
             },
             {
                 id: "ativa",
-                headerClassName: "pl-4",
+                header: "Status",
+                headerClassName: "w-20 text-center",
                 cell: (room) =>
                     room.ativa ? (
-                        <div className="relative mr-4 ml-auto size-3 rounded-full bg-green-500">
+                        <div title="Sala ativa" className="relative mx-auto size-3 rounded-full bg-green-500">
                             <div className="absolute size-3 animate-ping rounded-full bg-green-500" />
                         </div>
-                    ) : null,
-                skeleton: <Skeleton className="bg-foreground-nassau mr-4 ml-auto size-3 rounded-full" />,
+                    ) : (
+                        <div title="Sala inativa" className="bg-paragrafo mx-auto size-3 rounded-full" />
+                    ),
+                skeleton: <Skeleton className="bg-foreground-nassau mx-auto size-3 rounded-full" />,
             },
         ],
         []
@@ -206,52 +265,234 @@ export function ClassroomsForm() {
         setSelectedBlock(ALL_BLOCKS_VALUE);
     };
 
-    return (
-        <CrudLayout isFormOpen={isRoomForm}>
-            <CrudTableCard
-                data={filteredClassrooms}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar sala"
-                filters={
-                    <CrudFilterSelect
-                        options={blockFilterOptions}
-                        value={selectedBlock}
-                        onValueChange={setSelectedBlock}
-                        ariaLabel="Filtrar por bloco"
-                    />
+    const handleNewAction = () => {
+        if (!canManage) return;
+        if (editingRoom) {
+            setEditingRoom(null);
+            setIsRoomForm(true);
+            return;
+        }
+        setIsRoomForm((prev) => !prev);
+    };
+
+    const handleEditRoom = (room: ClassroomType) => {
+        setEditingRoom(room);
+        setIsRoomForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingRoom(null);
+        setIsRoomForm(false);
+    };
+
+    const handleToggleActive = (room: ClassroomType) => {
+        const nextActive = !room.ativa;
+        updateClassroom(
+            { id: room.id, data: { ativa: nextActive } },
+            {
+                onSuccess: (updated) => {
+                    if (editingRoom?.id === updated.id) {
+                        setEditingRoom(updated);
+                    }
+                    toast.add({
+                        title: updated.ativa ? "Sala ativada" : "Sala desativada",
+                        description: `A sala "${updated.nome}" agora está ${updated.ativa ? "ativa" : "inativa"}.`,
+                        type: "success",
+                    });
+                },
+                onError: (err) => {
+                    toast.add({
+                        title: "Erro ao alterar status",
+                        description: extractApiErrorMessage(err, "Não foi possível atualizar o status da sala."),
+                        type: "error",
+                    });
+                },
+            }
+        );
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingRoom) return;
+        const target = deletingRoom;
+        deleteClassroom(target.id, {
+            onSuccess: () => {
+                if (editingRoom?.id === target.id) {
+                    handleCloseForm();
                 }
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Nova Sala"
-                onAction={() => setIsRoomForm((prev) => !prev)}
-                emptyState={{
-                    icon: <School2Icon />,
-                    title: "Sem salas registradas",
-                    description: "Não foi possível encontrar registros de sala. Crie uma ou reinicie a página.",
+                setDeletingRoom(null);
+                toast.add({
+                    title: "Sala excluída",
+                    description: `A sala "${target.nome}" foi removida com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingRoom(null);
+                toast.add({
+                    title: "Erro ao excluir sala",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir a sala."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
+    return (
+        <>
+            <CrudLayout isFormOpen={canManage && isRoomForm}>
+                <CrudTableCard
+                    data={filteredClassrooms}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar sala"
+                    filters={
+                        <CrudFilterSelect
+                            options={blockFilterOptions}
+                            value={selectedBlock}
+                            onValueChange={setSelectedBlock}
+                            ariaLabel="Filtrar por bloco"
+                        />
+                    }
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Nova Sala"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManage}
+                    rowClassName={(room) => (editingRoom?.id === room.id ? "bg-green-nassau/5" : undefined)}
+                    rowActions={(room) => (
+                        <CrudRowActions
+                            itemLabel={`sala ${room.nome}`}
+                            canManage={canManage}
+                            onView={() => setViewingRoom(room)}
+                            onEdit={() => handleEditRoom(room)}
+                            extraActions={[
+                                {
+                                    id: "toggle-active",
+                                    label: room.ativa ? "Desativar sala" : "Ativar sala",
+                                    icon: room.ativa ? (
+                                        <PowerOff className="text-apoio size-4" />
+                                    ) : (
+                                        <Power className="text-apoio size-4" />
+                                    ),
+                                    disabled: isToggling,
+                                    onClick: () => handleToggleActive(room),
+                                },
+                            ]}
+                            onDelete={() => setDeletingRoom(room)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <School2Icon />,
+                        title: "Sem salas registradas",
+                        description: "Não foi possível encontrar registros de sala. Crie uma ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhuma sala encontrada",
+                        description: "Tente ajustar o termo de busca ou selecionar outro bloco.",
+                    }}
+                />
+
+                {canManage && (
+                    <ClassroomFormCard
+                        key={editingRoom ? `edit-${editingRoom.id}-${editingRoom.ativa}` : "create"}
+                        editingRoom={editingRoom}
+                        blockOptions={formBlockOptions}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingRoom)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingRoom(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhuma sala encontrada",
-                    description: "Tente ajustar o termo de busca ou selecionar outro bloco.",
-                }}
+                title={viewingRoom ? `Sala ${viewingRoom.nome}` : "Detalhes da sala"}
+                description="Informações completas da sala cadastrada."
+                onEdit={canManage && viewingRoom ? () => handleEditRoom(viewingRoom) : undefined}
+                fields={
+                    viewingRoom
+                        ? [
+                              { label: "Sala", value: viewingRoom.nome },
+                              { label: "Bloco", value: viewingRoom.bloco ? `Bloco ${viewingRoom.bloco}` : "Sem bloco" },
+                              { label: "Andar", value: viewingRoom.andar },
+                              { label: "Tipo", value: viewingRoom.tipo },
+                              { label: "Capacidade", value: `${viewingRoom.capacidade} lugares` },
+                              {
+                                  label: "Status",
+                                  value: (
+                                      <Badge
+                                          className={cn(
+                                              "px-3",
+                                              viewingRoom.ativa ? "bg-green-nassau/80" : "bg-apoio/60"
+                                          )}
+                                      >
+                                          {viewingRoom.ativa ? "Ativa" : "Inativa"}
+                                      </Badge>
+                                  ),
+                              },
+                              {
+                                  label: "Recursos",
+                                  value: viewingRoom.recursos.length ? (
+                                      <div className="flex flex-wrap gap-1">
+                                          {viewingRoom.recursos.map((resource) => (
+                                              <Badge className="bg-green-nassau/65 px-3" key={resource.id}>
+                                                  {resource.nome}
+                                              </Badge>
+                                          ))}
+                                      </div>
+                                  ) : (
+                                      "—"
+                                  ),
+                              },
+                          ]
+                        : []
+                }
             />
 
-            <NewClassroomCard onClose={() => setIsRoomForm(false)} />
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingRoom)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingRoom(null);
+                }}
+                title="Excluir sala"
+                description={
+                    <>
+                        Tem certeza que deseja excluir a sala <strong>{deletingRoom?.nome}</strong>? Essa ação não
+                        poderá ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewClassroomCard({ onClose }: { onClose: () => void }) {
+function ClassroomFormCard({
+    editingRoom,
+    blockOptions,
+    onClose,
+}: {
+    editingRoom: ClassroomType | null;
+    blockOptions: { label: string; value: string }[];
+    onClose: () => void;
+}) {
+    const isEditing = Boolean(editingRoom);
     const { data: resources, isPending: isLoadingResources } = useResources();
-    const { mutate: createClassroom, isPending: isSaving } = useCreateClassroom();
+    const { mutate: createClassroom, isPending: isCreating } = useCreateClassroom();
+    const { mutate: updateClassroom, isPending: isUpdating } = useUpdateClassroom();
+    const isSaving = isCreating || isUpdating;
+
+    const initialValues = useMemo(() => toFormValues(editingRoom), [editingRoom]);
 
     const form = useForm<ClassroomFormValues>({
         resolver: zodResolver(classroomSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: initialValues,
         mode: "onChange",
     });
 
@@ -260,66 +501,79 @@ function NewClassroomCard({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        const fieldNames: (keyof ClassroomFormValues)[] = [
+            "nome",
+            "bloco",
+            "tipo",
+            "andar",
+            "capacidade",
+            "ativa",
+            "recursos",
+        ];
+
+        if (applyApiFormErrors(err, form.setError, fieldNames)) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar sala" : "Erro ao salvar sala",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar a sala. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar a sala. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: ClassroomFormValues) => {
-        createClassroom(
-            {
-                ...values,
-                bloco: values.bloco ?? null,
+        const payload = {
+            ...values,
+            bloco: values.bloco ?? null,
+        };
+
+        if (editingRoom) {
+            updateClassroom(
+                { id: editingRoom.id, data: payload },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Sala atualizada",
+                            description: `A sala "${updated.nome}" foi atualizada com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
+        createClassroom(payload, {
+            onSuccess: (created) => {
+                toast.add({
+                    title: "Sala cadastrada",
+                    description: `A sala "${created.nome}" foi salva com sucesso.`,
+                    type: "success",
+                });
+                form.reset(DEFAULT_VALUES);
+                onClose();
             },
-            {
-                onSuccess: (created) => {
-                    toast.add({
-                        title: "Sala cadastrada",
-                        description: `A sala "${created.nome}" foi salva com sucesso.`,
-                        type: "success",
-                    });
-                    form.reset(DEFAULT_VALUES);
-                    onClose();
-                },
-                onError: (err) => {
-                    if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                        const data = err.response.data as Record<string, string | string[]>;
-                        const fieldNames: (keyof ClassroomFormValues)[] = [
-                            "nome",
-                            "bloco",
-                            "tipo",
-                            "andar",
-                            "capacidade",
-                            "ativa",
-                            "recursos",
-                        ];
-
-                        let hasFieldError = false;
-                        for (const field of fieldNames) {
-                            const rawError = data[field];
-                            if (rawError) {
-                                const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                                form.setError(field, { message });
-                                hasFieldError = true;
-                            }
-                        }
-
-                        if (hasFieldError) return;
-                    }
-
-                    toast.add({
-                        title: "Erro ao salvar sala",
-                        description: "Não foi possível cadastrar a sala. Verifique os dados e tente novamente.",
-                        type: "error",
-                    });
-                },
-            }
-        );
+            onError: handleError,
+        });
     };
 
     return (
         <CrudFormCard
-            title="Nova sala"
-            description="Defina capacidade e recursos da sala."
+            title={isEditing ? "Editar sala" : "Nova sala"}
+            description={isEditing ? "Atualize os dados e recursos da sala." : "Defina capacidade e recursos da sala."}
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar sala"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar sala"}
         >
             <InputText
                 name="nome"
@@ -339,7 +593,7 @@ function NewClassroomCard({ onClose }: { onClose: () => void }) {
                             Bloco
                         </FieldLabel>
                         <Select
-                            items={BLOCK_OPTIONS}
+                            items={blockOptions}
                             value={field.value ?? NO_BLOCK_VALUE}
                             onValueChange={(value) => {
                                 field.onChange(value === NO_BLOCK_VALUE || !value ? null : String(value));
@@ -354,7 +608,7 @@ function NewClassroomCard({ onClose }: { onClose: () => void }) {
                             </SelectTrigger>
                             <SelectContent alignItemWithTrigger={false}>
                                 <SelectGroup>
-                                    {BLOCK_OPTIONS.map((item) => (
+                                    {blockOptions.map((item) => (
                                         <SelectItem key={item.value} value={item.value}>
                                             {item.label}
                                         </SelectItem>
@@ -445,6 +699,38 @@ function NewClassroomCard({ onClose }: { onClose: () => void }) {
                     maxLength={20}
                 />
             </div>
+
+            <Controller
+                name="ativa"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-black-nassau font-bold">Disponibilidade</FieldLabel>
+                        <div className="flex flex-wrap gap-2">
+                            {ROOM_STATUS_OPTIONS.map((status) => {
+                                const isSelected = field.value === status.value;
+                                return (
+                                    <button
+                                        key={String(status.value)}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => field.onChange(status.value)}
+                                        className={cn(
+                                            "cursor-pointer rounded-full border px-4 py-1.5 text-sm font-bold transition-colors",
+                                            isSelected
+                                                ? "border-green-nassau bg-green-nassau hover:bg-green-nassau/90 text-white"
+                                                : "border-paragrafo/50 text-black-nassau hover:bg-foreground-nassau bg-white"
+                                        )}
+                                    >
+                                        {status.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                )}
+            />
 
             <Controller
                 name="recursos"

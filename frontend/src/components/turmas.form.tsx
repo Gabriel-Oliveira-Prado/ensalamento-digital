@@ -1,13 +1,23 @@
+import { useMe } from "@/hooks/auth.hook";
 import { useCourses } from "@/hooks/courses.hook";
-import { useCreateTurma, useTurmas, type Turma, type Turno } from "@/hooks/turmas.hook";
+import { useCreateTurma, useDeleteTurma, useTurmas, useUpdateTurma, type Turma, type Turno } from "@/hooks/turmas.hook";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { cn } from "cn";
 import { UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { CrudFilterSelect, CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFilterSelect,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
 import { Field, FieldDescription, FieldError, FieldLabel } from "./ui/field";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -47,6 +57,11 @@ function getAreaColor(area?: string) {
     return "bg-sky-nassau";
 }
 
+function formatTurmaLabel(turma: Turma) {
+    const courseName = turma.curso?.sigla || turma.curso?.nome || "Turma";
+    return `${courseName} · ${turma.periodo}º período (${turma.turno}, Grupo ${turma.grupo})`;
+}
+
 const turmaSchema = z.object({
     curso: z
         .number({ error: "Selecione o curso da turma." })
@@ -82,13 +97,32 @@ const DEFAULT_VALUES: TurmaFormValues = {
     qtd_aluno: null,
 };
 
+function toFormValues(turma: Turma | null): TurmaFormValues {
+    if (!turma) return DEFAULT_VALUES;
+    return {
+        curso: turma.curso.id,
+        periodo: turma.periodo,
+        grupo: turma.grupo,
+        turno: turma.turno,
+        qtd_aluno: turma.qtd_aluno ?? null,
+    };
+}
+
 export function TurmasForm() {
     const [isTurmaForm, setIsTurmaForm] = useState(false);
+    const [editingTurma, setEditingTurma] = useState<Turma | null>(null);
+    const [viewingTurma, setViewingTurma] = useState<Turma | null>(null);
+    const [deletingTurma, setDeletingTurma] = useState<Turma | null>(null);
     const [search, setSearch] = useState("");
     const [selectedCourse, setSelectedCourse] = useState<string>(ALL_COURSES_VALUE);
     const [selectedTurno, setSelectedTurno] = useState<string>(ALL_TURNOS_VALUE);
+
+    const { data: currentUser } = useMe();
     const { data, isPending, error } = useTurmas();
     const { data: courses } = useCourses();
+    const { mutate: deleteTurma, isPending: isDeleting } = useDeleteTurma();
+
+    const canManage = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
 
     const courseFilterOptions = useMemo(() => {
         const sortedCourses = [...(courses ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -166,8 +200,7 @@ export function TurmasForm() {
             {
                 id: "turno",
                 header: "Turno",
-                headerClassName: "w-32 pr-4",
-                cellClassName: "pr-4",
+                headerClassName: "w-32",
                 accessorKey: "turno",
                 skeletonClassName: "w-16",
             },
@@ -184,58 +217,168 @@ export function TurmasForm() {
         setSelectedTurno(ALL_TURNOS_VALUE);
     };
 
-    return (
-        <CrudLayout isFormOpen={isTurmaForm}>
-            <CrudTableCard
-                data={filteredTurmas}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar turma ou curso"
-                filters={
-                    <>
-                        <CrudFilterSelect
-                            options={courseFilterOptions}
-                            value={selectedCourse}
-                            onValueChange={setSelectedCourse}
-                            ariaLabel="Filtrar por curso"
-                            className="sm:w-52"
-                        />
-                        <CrudFilterSelect
-                            options={TURNO_FILTER_OPTIONS}
-                            value={selectedTurno}
-                            onValueChange={setSelectedTurno}
-                            ariaLabel="Filtrar por turno"
-                            className="sm:w-44"
-                        />
-                    </>
+    const handleNewAction = () => {
+        if (!canManage) return;
+        if (editingTurma) {
+            setEditingTurma(null);
+            setIsTurmaForm(true);
+            return;
+        }
+        setIsTurmaForm((prev) => !prev);
+    };
+
+    const handleEditTurma = (turma: Turma) => {
+        setEditingTurma(turma);
+        setIsTurmaForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingTurma(null);
+        setIsTurmaForm(false);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingTurma) return;
+        const target = deletingTurma;
+        const label = formatTurmaLabel(target);
+        deleteTurma(target.id, {
+            onSuccess: () => {
+                if (editingTurma?.id === target.id) {
+                    handleCloseForm();
                 }
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Nova turma"
-                onAction={() => setIsTurmaForm((prev) => !prev)}
-                emptyState={{
-                    icon: <UsersIcon />,
-                    title: "Sem turmas registradas",
-                    description: "Não foi possível encontrar registros de turma. Crie uma ou reinicie a página.",
+                setDeletingTurma(null);
+                toast.add({
+                    title: "Turma excluída",
+                    description: `A turma "${label}" foi removida com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingTurma(null);
+                toast.add({
+                    title: "Erro ao excluir turma",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir a turma."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
+    return (
+        <>
+            <CrudLayout isFormOpen={canManage && isTurmaForm}>
+                <CrudTableCard
+                    data={filteredTurmas}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar turma ou curso"
+                    filters={
+                        <>
+                            <CrudFilterSelect
+                                options={courseFilterOptions}
+                                value={selectedCourse}
+                                onValueChange={setSelectedCourse}
+                                ariaLabel="Filtrar por curso"
+                                className="sm:w-52"
+                            />
+                            <CrudFilterSelect
+                                options={TURNO_FILTER_OPTIONS}
+                                value={selectedTurno}
+                                onValueChange={setSelectedTurno}
+                                ariaLabel="Filtrar por turno"
+                                className="sm:w-44"
+                            />
+                        </>
+                    }
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Nova turma"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManage}
+                    rowClassName={(turma) => (editingTurma?.id === turma.id ? "bg-green-nassau/5" : undefined)}
+                    rowActions={(turma) => (
+                        <CrudRowActions
+                            itemLabel={formatTurmaLabel(turma)}
+                            canManage={canManage}
+                            onView={() => setViewingTurma(turma)}
+                            onEdit={() => handleEditTurma(turma)}
+                            onDelete={() => setDeletingTurma(turma)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <UsersIcon />,
+                        title: "Sem turmas registradas",
+                        description: "Não foi possível encontrar registros de turma. Crie uma ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhuma turma encontrada",
+                        description: "Tente ajustar o termo de busca ou selecionar outro curso ou turno.",
+                    }}
+                />
+
+                {canManage && (
+                    <TurmaFormCard
+                        key={editingTurma ? `edit-${editingTurma.id}` : "create"}
+                        editingTurma={editingTurma}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingTurma)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingTurma(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhuma turma encontrada",
-                    description: "Tente ajustar o termo de busca ou selecionar outro curso ou turno.",
-                }}
+                title={viewingTurma ? formatTurmaLabel(viewingTurma) : "Detalhes da turma"}
+                description="Informações completas da turma cadastrada."
+                onEdit={canManage && viewingTurma ? () => handleEditTurma(viewingTurma) : undefined}
+                fields={
+                    viewingTurma
+                        ? [
+                              { label: "Curso", value: viewingTurma.curso?.nome ?? "—" },
+                              { label: "Período", value: `${viewingTurma.periodo}º período` },
+                              { label: "Grupo", value: `Grupo ${viewingTurma.grupo}` },
+                              { label: "Turno", value: viewingTurma.turno },
+                              {
+                                  label: "Alunos",
+                                  value: viewingTurma.qtd_aluno !== null ? viewingTurma.qtd_aluno : "—",
+                              },
+                          ]
+                        : []
+                }
             />
 
-            <NewTurmaCard onClose={() => setIsTurmaForm(false)} />
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingTurma)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingTurma(null);
+                }}
+                title="Excluir turma"
+                description={
+                    <>
+                        Tem certeza que deseja excluir a turma{" "}
+                        <strong>{deletingTurma ? formatTurmaLabel(deletingTurma) : ""}</strong>? Essa ação não poderá
+                        ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewTurmaCard({ onClose }: { onClose: () => void }) {
+function TurmaFormCard({ editingTurma, onClose }: { editingTurma: Turma | null; onClose: () => void }) {
+    const isEditing = Boolean(editingTurma);
     const { data: courses, isPending: isLoadingCourses } = useCourses();
-    const { mutate: createTurma, isPending: isSaving } = useCreateTurma();
+    const { mutate: createTurma, isPending: isCreating } = useCreateTurma();
+    const { mutate: updateTurma, isPending: isUpdating } = useUpdateTurma();
+    const isSaving = isCreating || isUpdating;
 
     const courseOptions = useMemo(() => {
         const sortedCourses = [...(courses ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -245,9 +388,11 @@ function NewTurmaCard({ onClose }: { onClose: () => void }) {
         }));
     }, [courses]);
 
+    const initialValues = useMemo(() => toFormValues(editingTurma), [editingTurma]);
+
     const form = useForm<TurmaFormValues>({
         resolver: zodResolver(turmaSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: initialValues,
         mode: "onChange",
     });
 
@@ -256,78 +401,77 @@ function NewTurmaCard({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        const fieldNames: (keyof TurmaFormValues)[] = ["curso", "periodo", "grupo", "turno", "qtd_aluno"];
+        if (applyApiFormErrors(err, form.setError, fieldNames)) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar turma" : "Erro ao salvar turma",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar a turma. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar a turma. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: TurmaFormValues) => {
-        createTurma(
-            {
-                curso: values.curso,
-                periodo: values.periodo,
-                grupo: values.grupo,
-                turno: values.turno,
-                qtd_aluno: values.qtd_aluno ?? null,
+        const payload = {
+            curso: values.curso,
+            periodo: values.periodo,
+            grupo: values.grupo,
+            turno: values.turno,
+            qtd_aluno: values.qtd_aluno ?? null,
+        };
+
+        if (editingTurma) {
+            updateTurma(
+                { id: editingTurma.id, data: payload },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Turma atualizada",
+                            description: `A turma do ${updated.periodo}º período (${updated.turno}, Grupo ${updated.grupo}) foi atualizada com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
+        createTurma(payload, {
+            onSuccess: (created) => {
+                toast.add({
+                    title: "Turma cadastrada",
+                    description: `A turma do ${created.periodo}º período (${created.turno}, Grupo ${created.grupo}) foi salva com sucesso.`,
+                    type: "success",
+                });
+                form.reset(DEFAULT_VALUES);
+                onClose();
             },
-            {
-                onSuccess: (created) => {
-                    toast.add({
-                        title: "Turma cadastrada",
-                        description: `A turma do ${created.periodo}º período (${created.turno}, Grupo ${created.grupo}) foi salva com sucesso.`,
-                        type: "success",
-                    });
-                    form.reset(DEFAULT_VALUES);
-                    onClose();
-                },
-                onError: (err) => {
-                    if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                        const data = err.response.data as Record<string, string | string[]>;
-                        const fieldNames: (keyof TurmaFormValues)[] = [
-                            "curso",
-                            "periodo",
-                            "grupo",
-                            "turno",
-                            "qtd_aluno",
-                        ];
-
-                        let hasFieldError = false;
-                        for (const field of fieldNames) {
-                            const rawError = data[field];
-                            if (rawError) {
-                                const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                                form.setError(field, { message });
-                                hasFieldError = true;
-                            }
-                        }
-
-                        if (hasFieldError) return;
-
-                        const nonFieldError = data.non_field_errors ?? data.detail;
-                        if (nonFieldError) {
-                            const message = Array.isArray(nonFieldError) ? nonFieldError[0] : nonFieldError;
-                            toast.add({
-                                title: "Erro ao salvar turma",
-                                description: message,
-                                type: "error",
-                            });
-                            return;
-                        }
-                    }
-
-                    toast.add({
-                        title: "Erro ao salvar turma",
-                        description: "Não foi possível cadastrar a turma. Verifique os dados e tente novamente.",
-                        type: "error",
-                    });
-                },
-            }
-        );
+            onError: handleError,
+        });
     };
 
     return (
         <CrudFormCard
-            title="Nova turma"
-            description="Defina curso, período, turno e quantidade de alunos."
+            title={isEditing ? "Editar turma" : "Nova turma"}
+            description={
+                isEditing
+                    ? "Atualize curso, período, turno e quantidade de alunos."
+                    : "Defina curso, período, turno e quantidade de alunos."
+            }
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar turma"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar turma"}
         >
             <Controller
                 name="curso"
