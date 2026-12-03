@@ -9,7 +9,7 @@ import serEduLogo from "@/assets/ser_educacional.png";
 import { InputText } from "@/components/input.text";
 import { Spinner } from "@/components/ui/spinner";
 import { useLogin } from "@/hooks/auth.hook";
-import { Eye, EyeClosed } from "lucide-react";
+import { Eye, EyeClosed, LayoutDashboard } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface Login {
@@ -40,29 +40,29 @@ export function LoginPage() {
 
 function Sidebar() {
     return (
-        <div className="bg-blue-nassau min-h-screen flex-1">
-            <div className="mx-auto flex h-full flex-col justify-between px-16 py-16">
-                <div className="space-y-16">
-                    <div className="w-72">
+        <div className="bg-blue-nassau flex-1 lg:min-h-screen">
+            <div className="mx-auto flex h-full flex-col justify-between px-6 py-8 lg:px-16 lg:py-16">
+                <div className="space-y-8 lg:space-y-16">
+                    <div className="w-48 lg:w-72">
                         <img src={logo} alt="Logo uninassau branca" />
                     </div>
                     <div className="space-y-4">
                         <div className="bg-red-nassau h-1.25 w-14 rounded-full" />
                         <div>
-                            <h1 className="font-heading text-[40px] leading-none font-bold text-white">
+                            <h1 className="font-heading text-3xl leading-none font-bold text-white lg:text-[40px]">
                                 Ensalamento sem conflitos.
                             </h1>
-                            <h1 className="font-heading text-gold-nassau text-[40px] font-bold">
+                            <h1 className="font-heading text-gold-nassau text-3xl font-bold lg:text-[40px]">
                                 Todo professor na sala certa.
                             </h1>
                         </div>
-                        <p className="text-foreground-nassau max-w-xl text-lg">
+                        <p className="text-foreground-nassau hidden max-w-xl text-lg lg:block">
                             Cadastre turmas, aloque salas e acompanhe as trocas em um só lugar, com validação automática
                             de horários.
                         </p>
                     </div>
                 </div>
-                <footer className="text-foreground-nassau text-sm">
+                <footer className="text-foreground-nassau hidden text-sm lg:block">
                     &copy; 2026 Uninassau. Todos os direitos reservados.
                 </footer>
             </div>
@@ -98,11 +98,19 @@ function AuthCard({ form }: AuthCardType) {
     };
 
     return (
-        <div className="bg-foreground-nassau relative flex min-h-screen flex-1 items-center justify-center">
-            <div className="absolute top-16 right-0 w-32">
+        <div className="bg-foreground-nassau relative flex flex-1 items-start justify-center p-4 pt-14 lg:min-h-screen lg:items-center lg:pt-4">
+            <Link
+                to="/painel"
+                title="Ver o painel de aulas (sem login)"
+                className="text-apoio hover:text-black-nassau absolute top-4 right-4 flex items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:underline"
+            >
+                <LayoutDashboard className="size-3.5" aria-hidden />
+                Painel de aulas
+            </Link>
+            <div className="absolute top-16 right-0 hidden w-32 md:block">
                 <img className="object-cover" src={serEduLogo} alt="Ser Educacional Logo" />
             </div>
-            <Card className="w-full max-w-125 p-8 ring-0">
+            <Card className="w-full max-w-125 p-6 ring-0 sm:p-8">
                 <CardHeader>
                     <CardTitle className="text-black-nassau text-2xl font-bold">Área da coordenação</CardTitle>
                     <CardDescription className="text-apoio">
@@ -145,12 +153,7 @@ function AuthCard({ form }: AuthCardType) {
                             </InputText>
                         </form>
                     </FormProvider>
-                    <Link
-                        to="/forgot-password"
-                        className="text-green-nassau hover:text-sky-nassau text-right text-xs font-semibold hover:underline"
-                    >
-                        Esqueceu sua senha?
-                    </Link>
+                    <p className="text-apoio text-right text-xs">Esqueceu sua senha? Procure a coordenação do curso.</p>
                     <Button
                         type="submit"
                         form="form"
@@ -161,7 +164,7 @@ function AuthCard({ form }: AuthCardType) {
                         {isPending ? "Entrando..." : "Entrar"}
                     </Button>
                 </CardContent>
-                <CardFooter className="flex-col bg-transparent">
+                <CardFooter className="flex-col gap-3 bg-transparent">
                     <p className="text-apoio text-xs">
                         Aplicativo institucional. Uso exclusivo da comunidade acadêmica.
                     </p>
