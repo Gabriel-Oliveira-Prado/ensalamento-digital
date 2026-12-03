@@ -6,10 +6,12 @@ import {
     type RoomHistoryEntry,
 } from "@/hooks/history.hook";
 import { useSchedules } from "@/hooks/schedules.hook";
+import type { Allocation } from "@/services/allocations";
+import { matchesFilters, type CalendarFilters } from "@/utils/calendar.filters";
 import { Calendar, formatDateTimeBR, normalizeTime } from "@/utils/date";
 import { cn } from "cn";
 import { ArrowLeftRight, ArrowRight, Ghost, Plus } from "lucide-react";
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -47,6 +49,9 @@ export interface PunctualSwapInfo {
 export interface HomeCalendarProps {
     currentDate: Date;
     history?: RoomHistoryEntry[];
+    filters?: CalendarFilters;
+    onCreate?: () => void;
+    onSwap?: (allocation: Allocation) => void;
 }
 
 function formatRoomLabel(name: string | null | undefined, block?: string | null): string {
@@ -132,13 +137,16 @@ function buildPunctualSwapInfo(swaps: RoomHistoryEntry[]): PunctualSwapInfo {
     };
 }
 
-export function HomeCalendar({ currentDate, history: historyProp }: HomeCalendarProps) {
+export function HomeCalendar({ currentDate, history: historyProp, filters, onCreate, onSwap }: HomeCalendarProps) {
     const { data: allocations } = useAllocations();
     const { data: schedules, isPending } = useSchedules();
     const { data: fetchedHistory } = useRoomHistory({ enabled: historyProp === undefined });
     const history = historyProp ?? fetchedHistory;
 
     const c = useMemo(() => new Calendar(currentDate), [currentDate]);
+
+    // Celular: um dia por vez. Começa no dia de hoje (domingo cai na segunda).
+    const [selectedDay, setSelectedDay] = useState(() => Math.min(Math.max(new Date().getDay() - 1, 0), 5));
 
     const timeSlots = useMemo(() => {
         if (!schedules || schedules.length === 0) return [];
@@ -197,16 +205,120 @@ export function HomeCalendar({ currentDate, history: historyProp }: HomeCalendar
     if (isPending) return <CalendarSkeleton />;
     if (timeSlots.length === 0) return <EmptySchedule />;
 
+    const dayLabel = (date: Date) => {
+        const name = date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+        return name.charAt(0).toUpperCase() + name.slice(1);
+    };
+
+    // Conteúdo de um horário num dia: todas as alocações que passam nos filtros
+    // (várias turmas podem ocupar o mesmo horário) ou o botão de nova alocação.
+    const renderSlot = (dayOfWeek: number, time: { hora_inicio: string }, compact: boolean) => {
+        const slotKey = `${dayOfWeek}-${time.hora_inicio}`;
+
+        const slotAllocations = (allocations ?? []).filter(
+            (allocation) =>
+                allocation.horario.dia_semana === dayOfWeek &&
+                normalizeTime(allocation.horario.hora_inicio) === time.hora_inicio &&
+                (!filters || matchesFilters(allocation, filters))
+        );
+
+        if (slotAllocations.length === 0) {
+            // Troca pontual sem alocação visível (ex.: alocação movida para este horário).
+            const orphanSwaps = filters ? undefined : swapsBySlot.get(slotKey);
+            const orphan = orphanSwaps && orphanSwaps.length > 0 ? buildPunctualSwapInfo(orphanSwaps) : undefined;
+
+            if (!orphan) {
+                return <EmptyCard onCreate={onCreate} compact={compact} />;
+            }
+
+            return (
+                <div className="flex flex-col gap-2">
+                    <AllocationCard
+                        name={orphan.entry.alocacao.disciplina.nome || orphan.entry.disciplina}
+                        teacher={orphan.entry.alocacao.professor.nome}
+                        room={orphan.newRoomName ?? orphan.entry.sala ?? null}
+                        block={orphan.newRoomBlock ?? null}
+                        punctualSwap={orphan}
+                    />
+                </div>
+            );
+        }
+
+        return (
+            <div className="flex flex-col gap-2">
+                {slotAllocations.map((allocation) => {
+                    const matchingSwaps = swapsByAllocationId.get(allocation.id);
+                    const punctualSwap =
+                        matchingSwaps && matchingSwaps.length > 0 ? buildPunctualSwapInfo(matchingSwaps) : undefined;
+
+                    return (
+                        <AllocationCard
+                            key={allocation.id}
+                            name={allocation.disciplina.nome || punctualSwap?.entry.disciplina}
+                            teacher={allocation.professor.nome}
+                            room={
+                                punctualSwap?.newRoomName ?? allocation.sala?.nome ?? punctualSwap?.entry.sala ?? null
+                            }
+                            block={punctualSwap?.newRoomBlock ?? allocation.sala?.bloco ?? null}
+                            punctualSwap={punctualSwap}
+                            onSwap={onSwap ? () => onSwap(allocation as Allocation) : undefined}
+                        />
+                    );
+                })}
+            </div>
+        );
+    };
+
     return (
         <TooltipProvider>
-            <div className="mt-4.5">
-                <div className="grid h-full auto-rows-fr grid-cols-[80px_repeat(6,1fr)] grid-rows-[56px] gap-2">
+            {/* Celular: seletor de dia + agenda vertical */}
+            <div className="mt-4 md:hidden">
+                <div role="tablist" aria-label="Dia da semana" className="grid grid-cols-6 gap-1.5">
+                    {c.daysOfWeek.map((date, index) => {
+                        const selected = index === selectedDay;
+                        const isToday = c.isToday(date);
+
+                        return (
+                            <button
+                                key={date.getTime()}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                onClick={() => setSelectedDay(index)}
+                                className={cn(
+                                    "flex flex-col items-center rounded-xl border py-2 text-xs font-bold transition-colors",
+                                    selected
+                                        ? "bg-green-nassau border-green-nassau text-white"
+                                        : "border-paragrafo/50 text-apoio bg-white",
+                                    isToday && !selected && "ring-green-nassau/50 ring-2"
+                                )}
+                            >
+                                <span>{dayLabel(date)}</span>
+                                <span className="text-lg leading-tight">{date.getDate()}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="mt-4 space-y-3">
+                    {timeSlots.map((time) => (
+                        <div key={`${time.hora_inicio}-${time.hora_fim}`} className="flex gap-3">
+                            <div className="text-apoio w-12 shrink-0 pt-2 text-center text-xs font-bold">
+                                <span className="block">{time.hora_inicio}</span>
+                                <span className="block font-normal opacity-60">{time.hora_fim}</span>
+                            </div>
+                            <div className="min-w-0 flex-1">{renderSlot(selectedDay + 1, time, true)}</div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Tablet e desktop: grade semanal */}
+            <div className="mt-4.5 hidden overflow-x-auto pb-2 md:block">
+                <div className="grid h-full min-w-215 auto-rows-fr grid-cols-[80px_repeat(6,1fr)] grid-rows-[56px] gap-2">
                     <div />
                     {c.daysOfWeek.map((date, index) => {
                         const isToday = c.isToday(date);
-                        const dayName = date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
-                        const dayNameCapitalized = dayName.charAt(0).toUpperCase() + dayName.slice(1);
-                        const dayNumber = date.getDate();
 
                         return (
                             <Item
@@ -217,12 +329,12 @@ export function HomeCalendar({ currentDate, history: historyProp }: HomeCalendar
                             >
                                 <ItemContent>
                                     <ItemTitle className="text-apoio font-bold group-data-[today=true]:text-white">
-                                        {dayNameCapitalized}
+                                        {dayLabel(date)}
                                     </ItemTitle>
                                 </ItemContent>
                                 <ItemActions>
                                     <span className="text-apoio text-lg font-bold group-data-[today=true]:text-white">
-                                        {dayNumber}
+                                        {date.getDate()}
                                     </span>
                                 </ItemActions>
                             </Item>
@@ -234,49 +346,9 @@ export function HomeCalendar({ currentDate, history: historyProp }: HomeCalendar
                                 <span>{time.hora_inicio}</span>
                                 <span className="text-apoio/60 font-normal">{time.hora_fim}</span>
                             </div>
-                            {c.daysOfWeek.map((date, index) => {
-                                const dayOfWeek = index + 1;
-                                const slotKey = `${dayOfWeek}-${time.hora_inicio}`;
-
-                                const currAllocation = allocations?.find(
-                                    ({ horario }) =>
-                                        horario.dia_semana === dayOfWeek &&
-                                        normalizeTime(horario.hora_inicio) === time.hora_inicio
-                                );
-
-                                const matchingSwaps = currAllocation
-                                    ? (swapsByAllocationId.get(currAllocation.id) ?? swapsBySlot.get(slotKey))
-                                    : swapsBySlot.get(slotKey);
-
-                                const punctualSwap =
-                                    matchingSwaps && matchingSwaps.length > 0
-                                        ? buildPunctualSwapInfo(matchingSwaps)
-                                        : undefined;
-
-                                const allocationSource = currAllocation ?? punctualSwap?.entry.alocacao;
-
-                                if (!allocationSource) {
-                                    return <EmptyCard key={date.getTime()} />;
-                                }
-
-                                const roomName =
-                                    punctualSwap?.newRoomName ??
-                                    allocationSource.sala?.nome ??
-                                    punctualSwap?.entry.sala ??
-                                    null;
-                                const roomBlock = punctualSwap?.newRoomBlock ?? allocationSource.sala?.bloco ?? null;
-
-                                return (
-                                    <AllocationCard
-                                        key={`${allocationSource.id}-${date.getTime()}`}
-                                        name={allocationSource.disciplina.nome || punctualSwap?.entry.disciplina}
-                                        teacher={allocationSource.professor.nome}
-                                        room={roomName}
-                                        block={roomBlock}
-                                        punctualSwap={punctualSwap}
-                                    />
-                                );
-                            })}
+                            {c.daysOfWeek.map((date, index) => (
+                                <Fragment key={date.getTime()}>{renderSlot(index + 1, time, false)}</Fragment>
+                            ))}
                         </Fragment>
                     ))}
                 </div>
@@ -285,14 +357,20 @@ export function HomeCalendar({ currentDate, history: historyProp }: HomeCalendar
     );
 }
 
-function EmptyCard() {
+function EmptyCard({ onCreate, compact = false }: { onCreate?: () => void; compact?: boolean }) {
     return (
         <Button
             variant="outline"
+            aria-label="Nova alocação neste horário"
+            onClick={onCreate}
             size="lg"
-            className="border-paragrafo outline-apoio flex h-full flex-1 cursor-pointer items-center justify-center border-2 border-dashed bg-transparent hover:bg-white active:bg-white"
+            className={cn(
+                "border-paragrafo outline-apoio flex cursor-pointer items-center justify-center border-2 border-dashed bg-transparent hover:bg-white active:bg-white",
+                compact ? "h-11 w-full gap-2" : "h-full flex-1"
+            )}
         >
             <Plus size={14} className="text-apoio" />
+            {compact && <span className="text-apoio text-xs font-semibold">Livre · adicionar aula</span>}
         </Button>
     );
 }
@@ -303,9 +381,10 @@ interface AllocationCardProps {
     room: string | null;
     block: string | undefined | null;
     punctualSwap?: PunctualSwapInfo;
+    onSwap?: () => void;
 }
 
-function AllocationCard({ name, teacher, room, block, punctualSwap }: AllocationCardProps) {
+function AllocationCard({ name, teacher, room, block, punctualSwap, onSwap }: AllocationCardProps) {
     const isSwapped = Boolean(punctualSwap);
     const currentRoomLabel = formatRoomLabel(room, block);
     const previousRoomLabel = punctualSwap
@@ -316,7 +395,7 @@ function AllocationCard({ name, teacher, room, block, punctualSwap }: Allocation
         <Card
             data-swapped={isSwapped || undefined}
             className={cn(
-                "relative min-h-44",
+                "relative md:min-h-44",
                 isSwapped ? "border-gold-nassau/80 bg-gold-nassau/5" : "border-paragrafo bg-white"
             )}
         >
@@ -364,6 +443,19 @@ function AllocationCard({ name, teacher, room, block, punctualSwap }: Allocation
                     </div>
                 )}
                 <Badge className="bg-black-nassau w-full py-4">{currentRoomLabel}</Badge>
+                {onSwap && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-2 w-full"
+                        aria-label={`Trocar sala ou horário de ${name ?? "aula"}`}
+                        onClick={onSwap}
+                    >
+                        <ArrowLeftRight className="size-3" />
+                        Trocar
+                    </Button>
+                )}
             </CardContent>
             <div
                 className={cn(
@@ -400,8 +492,8 @@ function CalendarSkeleton() {
     const rows = Array.from({ length: 4 });
 
     return (
-        <div className="mt-4.5">
-            <div className="grid h-full grid-cols-[80px_repeat(6,1fr)] grid-rows-[56px_repeat(4,1fr)] gap-2">
+        <div className="mt-4.5 overflow-x-auto pb-2">
+            <div className="grid h-full min-w-215 grid-cols-[80px_repeat(6,1fr)] grid-rows-[56px_repeat(4,1fr)] gap-2">
                 <div />
                 {days.map((_, index) => (
                     <Skeleton key={index} className="h-full w-full rounded-md" />

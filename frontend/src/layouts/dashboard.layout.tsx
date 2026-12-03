@@ -7,10 +7,10 @@ export function DashboardLayout() {
     return (
         <SidebarProvider>
             <AppSidebar />
-            <SidebarInset>
-                <div className="bg-foreground-nassau flex min-h-screen flex-col">
+            <SidebarInset className="min-w-0">
+                <div className="bg-foreground-nassau flex min-h-screen min-w-0 flex-col">
                     <AdminHeader />
-                    <div className="flex flex-1 px-4 pb-6 sm:px-6 lg:px-8">
+                    <div className="flex min-w-0 flex-1 px-4 pb-6 sm:px-6 lg:px-8">
                         <Outlet />
                     </div>
                 </div>
