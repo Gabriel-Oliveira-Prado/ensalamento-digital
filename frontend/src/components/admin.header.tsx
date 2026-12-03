@@ -1,36 +1,25 @@
 import { usePageHeaderStore } from "@/stores/header.store";
-import { useNavigate } from "react-router-dom";
-import { Bell } from "lucide-react";
-import { Button } from "./ui/button";
+import { NotificationsPopover } from "./notifications.popover";
 import { SidebarTrigger } from "./ui/sidebar";
 
 export function AdminHeader() {
-    const navigate = useNavigate();
     const metadata = usePageHeaderStore((s) => s.metadata);
 
     return (
-        <header className="flex w-full items-center p-4 md:p-8">
-            <SidebarTrigger className="-ml-2.5 md:hidden" />
-            <div className="flex flex-1 items-center justify-between">
-                <div className="items-left flex flex-col justify-center">
-                    <h1 className="text-2xl leading-none font-bold">
+        <header className="flex w-full items-center gap-2 p-4 md:p-8">
+            <SidebarTrigger className="-ml-2.5 shrink-0 md:hidden" />
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <div className="items-left flex min-w-0 flex-col justify-center">
+                    <h1 className="truncate text-2xl leading-none font-bold">
                         {metadata.shortTitle}
                         <span className="hidden md:inline">{metadata.spanTitle}</span>
                     </h1>
-                    <span className="text-apoio text-xs">
+                    <span className="text-apoio mt-1 truncate text-xs">
                         {metadata.shortDescription}
                         <span className="hidden md:inline">{metadata.spanDescription}</span>
                     </span>
                 </div>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    className="rounded-full"
-                    aria-label="Avisos"
-                    onClick={() => navigate("/avisos")}
-                >
-                    <Bell />
-                </Button>
+                <NotificationsPopover />
             </div>
         </header>
     );
