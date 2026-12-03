@@ -12,12 +12,12 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
     event.notification.close();
-    const destino = new URL("/avisos", self.location.origin).href;
+    const destino = new URL("/admin", self.location.origin).href;
     event.waitUntil(
         self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
-            const aberta = janelas.find((janela) => janela.url === destino);
+            const aberta = janelas.find((janela) => janela.url.startsWith(self.location.origin));
             if (!aberta) return self.clients.openWindow(destino);
-            return aberta.navigate(destino).then((janela) => janela?.focus());
+            return aberta.focus();
         })
     );
 });
