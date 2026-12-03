@@ -1,12 +1,22 @@
 import { useAuthStore } from "@/stores/auth.store";
 import axios, { type InternalAxiosRequestConfig } from "axios";
 
+const baseURL = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+
 export const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || "/api",
-    timeout: 10000,
+    baseURL,
+    // Folga para o "cold start" da hospedagem gratuita (Render), que pode levar ~50s.
+    timeout: 60000,
     headers: {
         "Content-Type": "application/json",
     },
+});
+
+// Cliente para endpoints públicos: nunca envia token, assim uma sessão
+// expirada não derruba o painel aberto ao público.
+export const publicApi = axios.create({
+    baseURL,
+    timeout: 60000,
 });
 
 interface RetryConfig extends InternalAxiosRequestConfig {
@@ -68,10 +78,9 @@ function refreshAccessToken() {
                 throw new Error("Refresh token não existe");
             }
 
-            const { data } = await axios.post<{ access: string; refresh: string }>(
-                `${api.defaults.baseURL}/auth/token/refresh/`,
-                { refresh }
-            );
+            const { data } = await axios.post<{ access: string; refresh?: string }>(`${baseURL}/auth/token/refresh/`, {
+                refresh,
+            });
 
             localStorage.setItem("access", data.access);
 
