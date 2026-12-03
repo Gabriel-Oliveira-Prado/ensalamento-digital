@@ -1,13 +1,29 @@
-import { useCreateSchedule, useSchedules, type Schedule } from "@/hooks/schedules.hook";
+import { useMe } from "@/hooks/auth.hook";
+import {
+    useCreateSchedule,
+    useDeleteSchedule,
+    useSchedules,
+    useUpdateSchedule,
+    type Schedule,
+} from "@/hooks/schedules.hook";
 import type { Turno } from "@/hooks/turmas.hook";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { cn } from "cn";
 import { ClockIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { CrudFilterSelect, CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFilterSelect,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
 import { Field, FieldDescription, FieldError, FieldLabel } from "./ui/field";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -69,6 +85,11 @@ function formatDuration(start: string, end: string) {
     return `${hours}h ${minutes}min`;
 }
 
+function formatScheduleLabel(schedule: Schedule) {
+    const day = WEEKDAY_BY_NUMBER.get(schedule.dia_semana)?.label ?? `Dia ${schedule.dia_semana}`;
+    return `${day}, ${formatTime(schedule.hora_inicio)} – ${formatTime(schedule.hora_fim)}`;
+}
+
 function getTurnoColor(turno: Turno) {
     if (turno === "Manhã") return "bg-gold-nassau";
     return "bg-blue-nassau";
@@ -111,12 +132,30 @@ const DEFAULT_VALUES: ScheduleFormValues = {
     turno: "Manhã",
 };
 
+function toFormValues(schedule: Schedule | null): ScheduleFormValues {
+    if (!schedule) return DEFAULT_VALUES;
+    return {
+        dia_semana: schedule.dia_semana,
+        hora_inicio: formatTime(schedule.hora_inicio),
+        hora_fim: formatTime(schedule.hora_fim),
+        turno: schedule.turno,
+    };
+}
+
 export function SchedulesForm() {
     const [isScheduleForm, setIsScheduleForm] = useState(false);
+    const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
+    const [viewingSchedule, setViewingSchedule] = useState<Schedule | null>(null);
+    const [deletingSchedule, setDeletingSchedule] = useState<Schedule | null>(null);
     const [search, setSearch] = useState("");
     const [selectedDay, setSelectedDay] = useState<string>(ALL_DAYS_VALUE);
     const [selectedTurno, setSelectedTurno] = useState<string>(ALL_TURNOS_VALUE);
+
+    const { data: currentUser } = useMe();
     const { data, isPending, error } = useSchedules();
+    const { mutate: deleteSchedule, isPending: isDeleting } = useDeleteSchedule();
+
+    const canManage = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
 
     const filteredSchedules = useMemo(() => {
         if (!data) return [];
@@ -182,8 +221,7 @@ export function SchedulesForm() {
             {
                 id: "turno",
                 header: "Turno",
-                headerClassName: "w-32 pr-4",
-                cellClassName: "pr-4",
+                headerClassName: "w-32",
                 accessorKey: "turno",
                 skeletonClassName: "w-16",
             },
@@ -200,61 +238,180 @@ export function SchedulesForm() {
         setSelectedTurno(ALL_TURNOS_VALUE);
     };
 
-    return (
-        <CrudLayout isFormOpen={isScheduleForm}>
-            <CrudTableCard
-                data={filteredSchedules}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar dia, horário ou turno"
-                filters={
-                    <>
-                        <CrudFilterSelect
-                            options={DAY_FILTER_OPTIONS}
-                            value={selectedDay}
-                            onValueChange={setSelectedDay}
-                            ariaLabel="Filtrar por dia da semana"
-                            className="sm:w-48"
-                        />
-                        <CrudFilterSelect
-                            options={TURNO_FILTER_OPTIONS}
-                            value={selectedTurno}
-                            onValueChange={setSelectedTurno}
-                            ariaLabel="Filtrar por turno"
-                            className="sm:w-44"
-                        />
-                    </>
+    const handleNewAction = () => {
+        if (!canManage) return;
+        if (editingSchedule) {
+            setEditingSchedule(null);
+            setIsScheduleForm(true);
+            return;
+        }
+        setIsScheduleForm((prev) => !prev);
+    };
+
+    const handleEditSchedule = (schedule: Schedule) => {
+        setEditingSchedule(schedule);
+        setIsScheduleForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingSchedule(null);
+        setIsScheduleForm(false);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingSchedule) return;
+        const target = deletingSchedule;
+        const label = formatScheduleLabel(target);
+        deleteSchedule(target.id, {
+            onSuccess: () => {
+                if (editingSchedule?.id === target.id) {
+                    handleCloseForm();
                 }
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Novo horário"
-                onAction={() => setIsScheduleForm((prev) => !prev)}
-                emptyState={{
-                    icon: <ClockIcon />,
-                    title: "Sem horários registrados",
-                    description: "Não foi possível encontrar registros de horário. Crie um ou reinicie a página.",
+                setDeletingSchedule(null);
+                toast.add({
+                    title: "Horário excluído",
+                    description: `O horário "${label}" foi removido com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingSchedule(null);
+                toast.add({
+                    title: "Erro ao excluir horário",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir o horário."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
+    return (
+        <>
+            <CrudLayout isFormOpen={canManage && isScheduleForm}>
+                <CrudTableCard
+                    data={filteredSchedules}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar dia, horário ou turno"
+                    filters={
+                        <>
+                            <CrudFilterSelect
+                                options={DAY_FILTER_OPTIONS}
+                                value={selectedDay}
+                                onValueChange={setSelectedDay}
+                                ariaLabel="Filtrar por dia da semana"
+                                className="sm:w-48"
+                            />
+                            <CrudFilterSelect
+                                options={TURNO_FILTER_OPTIONS}
+                                value={selectedTurno}
+                                onValueChange={setSelectedTurno}
+                                ariaLabel="Filtrar por turno"
+                                className="sm:w-44"
+                            />
+                        </>
+                    }
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Novo horário"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManage}
+                    rowClassName={(schedule) => (editingSchedule?.id === schedule.id ? "bg-green-nassau/5" : undefined)}
+                    rowActions={(schedule) => (
+                        <CrudRowActions
+                            itemLabel={`horário ${formatScheduleLabel(schedule)}`}
+                            canManage={canManage}
+                            onView={() => setViewingSchedule(schedule)}
+                            onEdit={() => handleEditSchedule(schedule)}
+                            onDelete={() => setDeletingSchedule(schedule)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <ClockIcon />,
+                        title: "Sem horários registrados",
+                        description: "Não foi possível encontrar registros de horário. Crie um ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhum horário encontrado",
+                        description: "Tente ajustar o termo de busca ou selecionar outro dia ou turno.",
+                    }}
+                />
+
+                {canManage && (
+                    <ScheduleFormCard
+                        key={editingSchedule ? `edit-${editingSchedule.id}` : "create"}
+                        editingSchedule={editingSchedule}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingSchedule)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingSchedule(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhum horário encontrado",
-                    description: "Tente ajustar o termo de busca ou selecionar outro dia ou turno.",
-                }}
+                title={viewingSchedule ? formatScheduleLabel(viewingSchedule) : "Detalhes do horário"}
+                description="Informações completas da faixa horária cadastrada."
+                onEdit={canManage && viewingSchedule ? () => handleEditSchedule(viewingSchedule) : undefined}
+                fields={
+                    viewingSchedule
+                        ? [
+                              {
+                                  label: "Dia da semana",
+                                  value:
+                                      WEEKDAY_BY_NUMBER.get(viewingSchedule.dia_semana)?.label ??
+                                      `Dia ${viewingSchedule.dia_semana}`,
+                              },
+                              {
+                                  label: "Faixa horária",
+                                  value: `${formatTime(viewingSchedule.hora_inicio)} – ${formatTime(viewingSchedule.hora_fim)}`,
+                              },
+                              {
+                                  label: "Duração",
+                                  value: formatDuration(viewingSchedule.hora_inicio, viewingSchedule.hora_fim),
+                              },
+                              { label: "Turno", value: viewingSchedule.turno },
+                          ]
+                        : []
+                }
             />
 
-            <NewScheduleCard onClose={() => setIsScheduleForm(false)} />
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingSchedule)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingSchedule(null);
+                }}
+                title="Excluir horário"
+                description={
+                    <>
+                        Tem certeza que deseja excluir o horário{" "}
+                        <strong>{deletingSchedule ? formatScheduleLabel(deletingSchedule) : ""}</strong>? Essa ação não
+                        poderá ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewScheduleCard({ onClose }: { onClose: () => void }) {
-    const { mutate: createSchedule, isPending: isSaving } = useCreateSchedule();
+function ScheduleFormCard({ editingSchedule, onClose }: { editingSchedule: Schedule | null; onClose: () => void }) {
+    const isEditing = Boolean(editingSchedule);
+    const { mutate: createSchedule, isPending: isCreating } = useCreateSchedule();
+    const { mutate: updateSchedule, isPending: isUpdating } = useUpdateSchedule();
+    const isSaving = isCreating || isUpdating;
+
+    const initialValues = useMemo(() => toFormValues(editingSchedule), [editingSchedule]);
 
     const form = useForm<ScheduleFormValues>({
         resolver: zodResolver(scheduleSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: initialValues,
         mode: "onChange",
     });
 
@@ -263,64 +420,69 @@ function NewScheduleCard({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        const fieldNames: (keyof ScheduleFormValues)[] = ["dia_semana", "hora_inicio", "hora_fim", "turno"];
+        if (applyApiFormErrors(err, form.setError, fieldNames)) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar horário" : "Erro ao salvar horário",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar o horário. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar o horário. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: ScheduleFormValues) => {
+        if (editingSchedule) {
+            updateSchedule(
+                { id: editingSchedule.id, data: values },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Horário atualizado",
+                            description: `${formatScheduleLabel(updated)} (${updated.turno}) atualizado com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
         createSchedule(values, {
             onSuccess: (created) => {
-                const day = WEEKDAY_BY_NUMBER.get(created.dia_semana)?.label ?? `Dia ${created.dia_semana}`;
                 toast.add({
                     title: "Horário cadastrado",
-                    description: `${day}, ${formatTime(created.hora_inicio)} – ${formatTime(created.hora_fim)} (${created.turno}) salvo com sucesso.`,
+                    description: `${formatScheduleLabel(created)} (${created.turno}) salvo com sucesso.`,
                     type: "success",
                 });
                 form.reset(DEFAULT_VALUES);
                 onClose();
             },
-            onError: (err) => {
-                if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                    const data = err.response.data as Record<string, string | string[]>;
-                    const fieldNames: (keyof ScheduleFormValues)[] = ["dia_semana", "hora_inicio", "hora_fim", "turno"];
-
-                    let hasFieldError = false;
-                    for (const field of fieldNames) {
-                        const rawError = data[field];
-                        if (rawError) {
-                            const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                            form.setError(field, { message });
-                            hasFieldError = true;
-                        }
-                    }
-
-                    if (hasFieldError) return;
-
-                    const nonFieldError = data.non_field_errors ?? data.detail;
-                    if (nonFieldError) {
-                        const message = Array.isArray(nonFieldError) ? nonFieldError[0] : nonFieldError;
-                        toast.add({
-                            title: "Erro ao salvar horário",
-                            description: message,
-                            type: "error",
-                        });
-                        return;
-                    }
-                }
-
-                toast.add({
-                    title: "Erro ao salvar horário",
-                    description: "Não foi possível cadastrar o horário. Verifique os dados e tente novamente.",
-                    type: "error",
-                });
-            },
+            onError: handleError,
         });
     };
 
     return (
         <CrudFormCard
-            title="Novo horário"
-            description="Defina dia da semana, faixa horária e turno."
+            title={isEditing ? "Editar horário" : "Novo horário"}
+            description={
+                isEditing
+                    ? "Atualize dia da semana, faixa horária e turno."
+                    : "Defina dia da semana, faixa horária e turno."
+            }
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar horário"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar horário"}
         >
             <Controller
                 name="dia_semana"

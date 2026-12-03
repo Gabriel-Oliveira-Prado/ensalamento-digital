@@ -1,15 +1,25 @@
+import { useMe } from "@/hooks/auth.hook";
 import { useCourses } from "@/hooks/courses.hook";
 import { useResources } from "@/hooks/resources.hook";
-import { useCreateSubject, useSubjects, type Subject } from "@/hooks/subjects.hook";
+import { useCreateSubject, useDeleteSubject, useSubjects, useUpdateSubject, type Subject } from "@/hooks/subjects.hook";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { cn } from "cn";
 import { BookOpenIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { InputText } from "./input.text";
-import { CrudFilterSelect, CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFilterSelect,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
 import { Badge } from "./ui/badge";
 import { Field, FieldDescription, FieldError, FieldLabel } from "./ui/field";
 import { Input } from "./ui/input";
@@ -73,12 +83,31 @@ const DEFAULT_VALUES: SubjectFormValues = {
     recursos: [],
 };
 
+function toFormValues(subject: Subject | null): SubjectFormValues {
+    if (!subject) return DEFAULT_VALUES;
+    return {
+        nome: subject.nome,
+        curso: subject.curso.id,
+        codigo: subject.codigo ?? "",
+        carga_horaria: subject.carga_horaria ?? null,
+        recursos: subject.recursos.map((r) => r.id),
+    };
+}
+
 export function SubjectsForm() {
     const [isSubjectForm, setIsSubjectForm] = useState(false);
+    const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+    const [viewingSubject, setViewingSubject] = useState<Subject | null>(null);
+    const [deletingSubject, setDeletingSubject] = useState<Subject | null>(null);
     const [search, setSearch] = useState("");
     const [selectedCourse, setSelectedCourse] = useState<string>(ALL_COURSES_VALUE);
+
+    const { data: currentUser } = useMe();
     const { data, isPending, error } = useSubjects();
     const { data: courses } = useCourses();
+    const { mutate: deleteSubject, isPending: isDeleting } = useDeleteSubject();
+
+    const canManage = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
 
     const courseFilterOptions = useMemo(() => {
         const sortedCourses = [...(courses ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -152,8 +181,8 @@ export function SubjectsForm() {
             {
                 id: "recursos",
                 header: "Recursos exigidos",
-                headerClassName: "pl-4 pr-4",
-                cellClassName: "pl-4 pr-4",
+                headerClassName: "pl-4",
+                cellClassName: "pl-4",
                 cell: (subject) => {
                     if (!subject.recursos.length) return <span className="text-apoio">—</span>;
                     return (
@@ -184,49 +213,171 @@ export function SubjectsForm() {
         setSelectedCourse(ALL_COURSES_VALUE);
     };
 
-    return (
-        <CrudLayout isFormOpen={isSubjectForm}>
-            <CrudTableCard
-                data={filteredSubjects}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar disciplina"
-                filters={
-                    <CrudFilterSelect
-                        options={courseFilterOptions}
-                        value={selectedCourse}
-                        onValueChange={setSelectedCourse}
-                        ariaLabel="Filtrar por curso"
-                    />
+    const handleNewAction = () => {
+        if (!canManage) return;
+        if (editingSubject) {
+            setEditingSubject(null);
+            setIsSubjectForm(true);
+            return;
+        }
+        setIsSubjectForm((prev) => !prev);
+    };
+
+    const handleEditSubject = (subject: Subject) => {
+        setEditingSubject(subject);
+        setIsSubjectForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingSubject(null);
+        setIsSubjectForm(false);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingSubject) return;
+        const target = deletingSubject;
+        deleteSubject(target.id, {
+            onSuccess: () => {
+                if (editingSubject?.id === target.id) {
+                    handleCloseForm();
                 }
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Nova disciplina"
-                onAction={() => setIsSubjectForm((prev) => !prev)}
-                emptyState={{
-                    icon: <BookOpenIcon />,
-                    title: "Sem disciplinas registradas",
-                    description: "Não foi possível encontrar registros de disciplina. Crie uma ou reinicie a página.",
+                setDeletingSubject(null);
+                toast.add({
+                    title: "Disciplina excluída",
+                    description: `A disciplina "${target.nome}" foi removida com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingSubject(null);
+                toast.add({
+                    title: "Erro ao excluir disciplina",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir a disciplina."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
+    return (
+        <>
+            <CrudLayout isFormOpen={canManage && isSubjectForm}>
+                <CrudTableCard
+                    data={filteredSubjects}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar disciplina"
+                    filters={
+                        <CrudFilterSelect
+                            options={courseFilterOptions}
+                            value={selectedCourse}
+                            onValueChange={setSelectedCourse}
+                            ariaLabel="Filtrar por curso"
+                        />
+                    }
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Nova disciplina"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManage}
+                    rowClassName={(subject) => (editingSubject?.id === subject.id ? "bg-green-nassau/5" : undefined)}
+                    rowActions={(subject) => (
+                        <CrudRowActions
+                            itemLabel={`disciplina ${subject.nome}`}
+                            canManage={canManage}
+                            onView={() => setViewingSubject(subject)}
+                            onEdit={() => handleEditSubject(subject)}
+                            onDelete={() => setDeletingSubject(subject)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <BookOpenIcon />,
+                        title: "Sem disciplinas registradas",
+                        description:
+                            "Não foi possível encontrar registros de disciplina. Crie uma ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhuma disciplina encontrada",
+                        description: "Tente ajustar o termo de busca ou selecionar outro curso.",
+                    }}
+                />
+
+                {canManage && (
+                    <SubjectFormCard
+                        key={editingSubject ? `edit-${editingSubject.id}` : "create"}
+                        editingSubject={editingSubject}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingSubject)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingSubject(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhuma disciplina encontrada",
-                    description: "Tente ajustar o termo de busca ou selecionar outro curso.",
-                }}
+                title={viewingSubject?.nome ?? "Detalhes da disciplina"}
+                description="Informações completas da disciplina cadastrada."
+                onEdit={canManage && viewingSubject ? () => handleEditSubject(viewingSubject) : undefined}
+                fields={
+                    viewingSubject
+                        ? [
+                              { label: "Disciplina", value: viewingSubject.nome },
+                              { label: "Código", value: viewingSubject.codigo || "—" },
+                              { label: "Curso", value: viewingSubject.curso?.nome ?? "—" },
+                              {
+                                  label: "Carga horária",
+                                  value: viewingSubject.carga_horaria ? `${viewingSubject.carga_horaria}h` : "—",
+                              },
+                              {
+                                  label: "Recursos exigidos",
+                                  value: viewingSubject.recursos.length ? (
+                                      <div className="flex flex-wrap gap-1">
+                                          {viewingSubject.recursos.map((resource) => (
+                                              <Badge className="bg-green-nassau/65 px-3" key={resource.id}>
+                                                  {resource.nome}
+                                              </Badge>
+                                          ))}
+                                      </div>
+                                  ) : (
+                                      "—"
+                                  ),
+                              },
+                          ]
+                        : []
+                }
             />
 
-            <NewSubjectCard onClose={() => setIsSubjectForm(false)} />
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingSubject)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingSubject(null);
+                }}
+                title="Excluir disciplina"
+                description={
+                    <>
+                        Tem certeza que deseja excluir a disciplina <strong>{deletingSubject?.nome}</strong>? Essa ação
+                        não poderá ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewSubjectCard({ onClose }: { onClose: () => void }) {
+function SubjectFormCard({ editingSubject, onClose }: { editingSubject: Subject | null; onClose: () => void }) {
+    const isEditing = Boolean(editingSubject);
     const { data: courses, isPending: isLoadingCourses } = useCourses();
     const { data: resources, isPending: isLoadingResources } = useResources();
-    const { mutate: createSubject, isPending: isSaving } = useCreateSubject();
+    const { mutate: createSubject, isPending: isCreating } = useCreateSubject();
+    const { mutate: updateSubject, isPending: isUpdating } = useUpdateSubject();
+    const isSaving = isCreating || isUpdating;
 
     const courseOptions = useMemo(() => {
         const sortedCourses = [...(courses ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -236,9 +387,11 @@ function NewSubjectCard({ onClose }: { onClose: () => void }) {
         }));
     }, [courses]);
 
+    const initialValues = useMemo(() => toFormValues(editingSubject), [editingSubject]);
+
     const form = useForm<SubjectFormValues>({
         resolver: zodResolver(subjectSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: initialValues,
         mode: "onChange",
     });
 
@@ -247,67 +400,77 @@ function NewSubjectCard({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        const fieldNames: (keyof SubjectFormValues)[] = ["nome", "curso", "codigo", "carga_horaria", "recursos"];
+        if (applyApiFormErrors(err, form.setError, fieldNames)) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar disciplina" : "Erro ao salvar disciplina",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar a disciplina. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar a disciplina. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: SubjectFormValues) => {
-        createSubject(
-            {
-                nome: values.nome,
-                curso: values.curso,
-                codigo: values.codigo || null,
-                carga_horaria: values.carga_horaria,
-                recursos: values.recursos,
+        const payload = {
+            nome: values.nome,
+            curso: values.curso,
+            codigo: values.codigo || null,
+            carga_horaria: values.carga_horaria,
+            recursos: values.recursos,
+        };
+
+        if (editingSubject) {
+            updateSubject(
+                { id: editingSubject.id, data: payload },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Disciplina atualizada",
+                            description: `A disciplina "${updated.nome}" foi atualizada com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
+        createSubject(payload, {
+            onSuccess: (created) => {
+                toast.add({
+                    title: "Disciplina cadastrada",
+                    description: `A disciplina "${created.nome}" foi salva com sucesso.`,
+                    type: "success",
+                });
+                form.reset(DEFAULT_VALUES);
+                onClose();
             },
-            {
-                onSuccess: (created) => {
-                    toast.add({
-                        title: "Disciplina cadastrada",
-                        description: `A disciplina "${created.nome}" foi salva com sucesso.`,
-                        type: "success",
-                    });
-                    form.reset(DEFAULT_VALUES);
-                    onClose();
-                },
-                onError: (err) => {
-                    if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                        const data = err.response.data as Record<string, string | string[]>;
-                        const fieldNames: (keyof SubjectFormValues)[] = [
-                            "nome",
-                            "curso",
-                            "codigo",
-                            "carga_horaria",
-                            "recursos",
-                        ];
-
-                        let hasFieldError = false;
-                        for (const field of fieldNames) {
-                            const rawError = data[field];
-                            if (rawError) {
-                                const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                                form.setError(field, { message });
-                                hasFieldError = true;
-                            }
-                        }
-
-                        if (hasFieldError) return;
-                    }
-
-                    toast.add({
-                        title: "Erro ao salvar disciplina",
-                        description: "Não foi possível cadastrar a disciplina. Verifique os dados e tente novamente.",
-                        type: "error",
-                    });
-                },
-            }
-        );
+            onError: handleError,
+        });
     };
 
     return (
         <CrudFormCard
-            title="Nova disciplina"
-            description="Defina carga horária e recursos exigidos."
+            title={isEditing ? "Editar disciplina" : "Nova disciplina"}
+            description={
+                isEditing
+                    ? "Atualize curso, carga horária e recursos exigidos."
+                    : "Defina carga horária e recursos exigidos."
+            }
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar disciplina"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar disciplina"}
         >
             <InputText
                 name="nome"

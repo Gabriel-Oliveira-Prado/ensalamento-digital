@@ -11,6 +11,11 @@ export interface Professor {
 
 export type CreateProfessorPayload = Omit<Professor, "id">;
 
+export type UpdateProfessorPayload = {
+    id: number;
+    data: Partial<CreateProfessorPayload>;
+};
+
 export function useProfessors() {
     const access = useAuthStore((s) => s.access);
 
@@ -36,6 +41,39 @@ export function useCreateProfessor() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["professors"] });
+        },
+    });
+}
+
+export function useUpdateProfessor() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, data }: UpdateProfessorPayload) => {
+            const res = await api.patch<Professor>(`/ensalamento/professores/${id}/`, data);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["professors"] });
+            queryClient.invalidateQueries({ queryKey: ["users"] });
+            queryClient.invalidateQueries({ queryKey: ["allocations"] });
+            queryClient.invalidateQueries({ queryKey: ["alocacoes"] });
+        },
+    });
+}
+
+export function useDeleteProfessor() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/ensalamento/professores/${id}/`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["professors"] });
+            queryClient.invalidateQueries({ queryKey: ["users"] });
+            queryClient.invalidateQueries({ queryKey: ["allocations"] });
+            queryClient.invalidateQueries({ queryKey: ["alocacoes"] });
         },
     });
 }

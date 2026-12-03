@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { ClassroomsForm } from "./components/classrooms.form";
 import { CoursesForm } from "./components/courses.form";
+import { HomeRedirect } from "./components/home.redirect";
 import { ProfessorsForm } from "./components/professors.form";
 import { ProtectedRoute } from "./components/protected.route";
 import { ResourcesForm } from "./components/resources.form";
@@ -13,8 +14,8 @@ import { RootLayout } from "./layouts/root.layout";
 import { LoginPage } from "./pages/admin/auth/login.page";
 import { HistoryPage } from "./pages/admin/history.page";
 import { HomePage } from "./pages/admin/home.page";
-import { RegisterPage } from "./pages/admin/register.page";
 import { NotificationsPage } from "./pages/admin/notifications.page";
+import { RegisterPage } from "./pages/admin/register.page";
 import { RequestPage } from "./pages/admin/request.page";
 import { PainelTvPage } from "./pages/tv/painel.page";
 
@@ -106,7 +107,13 @@ export const router = createBrowserRouter([
             // Página inicial da aplicação
             {
                 path: "/",
-                element: <Navigate to={"/admin/auth"} replace />,
+                element: <HomeRedirect />,
+            },
+
+            // Qualquer endereço desconhecido volta para a página inicial
+            {
+                path: "*",
+                element: <Navigate to={"/"} replace />,
             },
         ],
     },

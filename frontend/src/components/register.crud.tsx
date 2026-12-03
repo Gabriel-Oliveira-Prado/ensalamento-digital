@@ -1,8 +1,16 @@
 import { cn } from "cn";
-import { Inbox, Search, Skull } from "lucide-react";
+import { Ellipsis, Eye, Inbox, Pencil, Search, Skull, Trash2 } from "lucide-react";
 import type { FormEventHandler, Key, ReactNode } from "react";
 import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "./ui/empty";
 import { FieldGroup } from "./ui/field";
 import { Input } from "./ui/input";
@@ -51,6 +59,7 @@ export interface CrudTableProps<T> {
     skeletonRows?: number;
     rowClassName?: string | ((row: T, index: number) => string | undefined);
     onRowClick?: (row: T, index: number) => void;
+    rowActions?: (row: T, index: number) => ReactNode;
     tableClassName?: string;
     headerClassName?: string;
     emptyCellFallback?: ReactNode;
@@ -87,6 +96,7 @@ export function CrudTable<T>({
     skeletonRows = 10,
     rowClassName,
     onRowClick,
+    rowActions,
     tableClassName,
     headerClassName,
     emptyCellFallback = "—",
@@ -100,6 +110,11 @@ export function CrudTable<T>({
                             {column.header}
                         </TableHead>
                     ))}
+                    {rowActions && (
+                        <TableHead className="text-apoio w-14 pr-4 text-right font-bold">
+                            <span className="sr-only">Ações</span>
+                        </TableHead>
+                    )}
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -124,6 +139,11 @@ export function CrudTable<T>({
                                       </TableCell>
                                   );
                               })}
+                              {rowActions && (
+                                  <TableCell className="w-14 pr-4 text-right">
+                                      <Skeleton className="bg-foreground-nassau ml-auto size-8 rounded-lg" />
+                                  </TableCell>
+                              )}
                           </TableRow>
                       ))
                     : data.map((row, rowIndex) => {
@@ -135,7 +155,9 @@ export function CrudTable<T>({
                                   key={resolveRowKey(row, rowIndex, getRowKey)}
                                   onClick={onRowClick ? () => onRowClick(row, rowIndex) : undefined}
                                   className={cn(
-                                      onRowClick ? "hover:bg-foreground-nassau/50 cursor-pointer" : "hover:bg-white",
+                                      onRowClick
+                                          ? "hover:bg-foreground-nassau/50 cursor-pointer"
+                                          : "hover:bg-foreground-nassau/35",
                                       resolvedRowClassName
                                   )}
                               >
@@ -151,11 +173,224 @@ export function CrudTable<T>({
                                           </TableCell>
                                       );
                                   })}
+                                  {rowActions && (
+                                      <TableCell className="w-14 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                          {rowActions(row, rowIndex)}
+                                      </TableCell>
+                                  )}
                               </TableRow>
                           );
                       })}
             </TableBody>
         </Table>
+    );
+}
+
+export interface CrudExtraAction {
+    id: string;
+    label: string;
+    icon?: ReactNode;
+    onClick: () => void;
+    variant?: "default" | "destructive";
+    disabled?: boolean;
+}
+
+export interface CrudRowActionsProps {
+    itemLabel: string;
+    onView?: () => void;
+    onEdit?: () => void;
+    onDelete?: () => void;
+    extraActions?: CrudExtraAction[];
+    canManage?: boolean;
+}
+
+export function CrudRowActions({
+    itemLabel,
+    onView,
+    onEdit,
+    onDelete,
+    extraActions = [],
+    canManage = true,
+}: CrudRowActionsProps) {
+    const showEdit = canManage && Boolean(onEdit);
+    const showDelete = canManage && Boolean(onDelete);
+    const visibleExtraActions = canManage ? extraActions : [];
+
+    if (!onView && !showEdit && !showDelete && !visibleExtraActions.length) {
+        return null;
+    }
+
+    const hasPrimaryActions = Boolean(onView || showEdit || visibleExtraActions.length);
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Mais ações para ${itemLabel}`}
+                        className="text-apoio hover:bg-foreground-nassau hover:text-black-nassau aria-expanded:bg-foreground-nassau aria-expanded:text-black-nassau size-8 cursor-pointer rounded-lg"
+                    />
+                }
+            >
+                <Ellipsis className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+                {onView && (
+                    <DropdownMenuItem onClick={onView}>
+                        <Eye className="text-apoio size-4" />
+                        Visualizar detalhes
+                    </DropdownMenuItem>
+                )}
+                {showEdit && (
+                    <DropdownMenuItem onClick={onEdit}>
+                        <Pencil className="text-apoio size-4" />
+                        Editar
+                    </DropdownMenuItem>
+                )}
+                {visibleExtraActions.map((action) => (
+                    <DropdownMenuItem
+                        key={action.id}
+                        variant={action.variant}
+                        disabled={action.disabled}
+                        onClick={action.onClick}
+                    >
+                        {action.icon}
+                        {action.label}
+                    </DropdownMenuItem>
+                ))}
+                {showDelete && hasPrimaryActions && <DropdownMenuSeparator />}
+                {showDelete && (
+                    <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                        <Trash2 className="size-4" />
+                        Excluir
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+export interface CrudDetailField {
+    label: string;
+    value: ReactNode;
+}
+
+export interface CrudDetailsDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description?: string;
+    fields: CrudDetailField[];
+    onEdit?: () => void;
+}
+
+export function CrudDetailsDialog({ open, onOpenChange, title, description, fields, onEdit }: CrudDetailsDialogProps) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle className="text-black-nassau text-lg font-bold">{title}</DialogTitle>
+                    {description && <DialogDescription className="text-apoio">{description}</DialogDescription>}
+                </DialogHeader>
+                <dl className="divide-border divide-y rounded-xl border bg-white px-4">
+                    {fields.map((field) => (
+                        <div key={field.label} className="grid grid-cols-3 items-start gap-3 py-3 text-sm">
+                            <dt className="text-apoio font-semibold">{field.label}</dt>
+                            <dd className="text-black-nassau col-span-2 font-medium break-words">
+                                {field.value === null || field.value === undefined || field.value === ""
+                                    ? "—"
+                                    : field.value}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <DialogFooter className="bg-foreground-nassau/60">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => onOpenChange(false)}
+                        className="border-paragrafo/50 text-black-nassau cursor-pointer bg-white font-bold"
+                    >
+                        Fechar
+                    </Button>
+                    {onEdit && (
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                onOpenChange(false);
+                                onEdit();
+                            }}
+                            className="bg-green-nassau hover:bg-green-nassau/90 cursor-pointer font-bold text-white"
+                        >
+                            <Pencil className="size-4" />
+                            Editar
+                        </Button>
+                    )}
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export interface CrudDeleteDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description: ReactNode;
+    onConfirm: () => void;
+    isDeleting?: boolean;
+    confirmLabel?: string;
+}
+
+export function CrudDeleteDialog({
+    open,
+    onOpenChange,
+    title,
+    description,
+    onConfirm,
+    isDeleting = false,
+    confirmLabel = "Excluir",
+}: CrudDeleteDialogProps) {
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+                if (!isDeleting) onOpenChange(nextOpen);
+            }}
+        >
+            <DialogContent className="sm:max-w-md" showCloseButton={!isDeleting}>
+                <DialogHeader>
+                    <div className="bg-destructive/10 text-destructive mb-1 flex size-10 items-center justify-center rounded-full">
+                        <Trash2 className="size-5" />
+                    </div>
+                    <DialogTitle className="text-black-nassau text-lg font-bold">{title}</DialogTitle>
+                    <DialogDescription className="text-apoio">{description}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter className="bg-foreground-nassau/60">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isDeleting}
+                        onClick={() => onOpenChange(false)}
+                        className="border-paragrafo/50 text-black-nassau cursor-pointer bg-white font-bold"
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={onConfirm}
+                        className="bg-destructive hover:bg-destructive/90 cursor-pointer font-bold text-white"
+                    >
+                        {isDeleting && <Spinner />}
+                        {isDeleting ? "Excluindo..." : confirmLabel}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -252,6 +487,7 @@ export interface CrudTableCardProps<T> {
     filteredEmptyState?: Partial<CrudEmptyState>;
     rowClassName?: string | ((row: T, index: number) => string | undefined);
     onRowClick?: (row: T, index: number) => void;
+    rowActions?: (row: T, index: number) => ReactNode;
     tableClassName?: string;
     headerClassName?: string;
     emptyCellFallback?: ReactNode;
@@ -296,6 +532,7 @@ export function CrudTableCard<T>({
     filteredEmptyState,
     rowClassName,
     onRowClick,
+    rowActions,
     tableClassName,
     headerClassName,
     emptyCellFallback,
@@ -319,6 +556,7 @@ export function CrudTableCard<T>({
                     columns={columns}
                     isLoading
                     skeletonRows={skeletonRows}
+                    rowActions={rowActions}
                     tableClassName={tableClassName}
                     headerClassName={headerClassName}
                 />
@@ -382,6 +620,7 @@ export function CrudTableCard<T>({
                 getRowKey={getRowKey}
                 rowClassName={rowClassName}
                 onRowClick={onRowClick}
+                rowActions={rowActions}
                 tableClassName={tableClassName}
                 headerClassName={headerClassName}
                 emptyCellFallback={emptyCellFallback}

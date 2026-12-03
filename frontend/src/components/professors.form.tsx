@@ -1,14 +1,28 @@
 import { useMe, useUsers } from "@/hooks/auth.hook";
-import { useCreateProfessor, useProfessors, type Professor } from "@/hooks/professors.hook";
+import {
+    useCreateProfessor,
+    useDeleteProfessor,
+    useProfessors,
+    useUpdateProfessor,
+    type Professor,
+} from "@/hooks/professors.hook";
 import type { SystemUser } from "@/stores/auth.store";
+import { applyApiFormErrors, extractApiErrorMessage } from "@/utils/api.errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { UserCheckIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { InputText } from "./input.text";
-import { CrudFormCard, CrudLayout, CrudTableCard, type CrudTableColumn } from "./register.crud";
+import {
+    CrudDeleteDialog,
+    CrudDetailsDialog,
+    CrudFormCard,
+    CrudLayout,
+    CrudRowActions,
+    CrudTableCard,
+    type CrudTableColumn,
+} from "./register.crud";
 import { Badge } from "./ui/badge";
 import { Field, FieldDescription, FieldError, FieldLabel } from "./ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -47,11 +61,25 @@ const DEFAULT_VALUES: ProfessorFormValues = {
     usuario: null,
 };
 
+function toFormValues(professor: Professor | null): ProfessorFormValues {
+    if (!professor) return DEFAULT_VALUES;
+    return {
+        nome: professor.nome,
+        email: professor.email ?? "",
+        usuario: professor.usuario ?? null,
+    };
+}
+
 export function ProfessorsForm() {
     const [isProfessorForm, setIsProfessorForm] = useState(false);
+    const [editingProfessor, setEditingProfessor] = useState<Professor | null>(null);
+    const [viewingProfessor, setViewingProfessor] = useState<Professor | null>(null);
+    const [deletingProfessor, setDeletingProfessor] = useState<Professor | null>(null);
     const [search, setSearch] = useState("");
+
     const { data: currentUser } = useMe();
     const { data, isPending, error } = useProfessors();
+    const { mutate: deleteProfessor, isPending: isDeleting } = useDeleteProfessor();
 
     const canManageProfessors = currentUser?.tipo === "ADMINISTRADOR" || currentUser?.tipo === "COORDENADOR";
 
@@ -97,8 +125,7 @@ export function ProfessorsForm() {
             {
                 id: "usuario",
                 header: "Conta vinculada",
-                headerClassName: "w-40 pr-4",
-                cellClassName: "pr-4",
+                headerClassName: "w-40",
                 cell: (professor) =>
                     professor.usuario !== null ? (
                         <Badge className="bg-green-nassau/65 px-3">Vinculada</Badge>
@@ -117,58 +144,179 @@ export function ProfessorsForm() {
         setSearch("");
     };
 
-    const handleToggleForm = () => {
+    const handleNewAction = () => {
         if (!canManageProfessors) return;
+        if (editingProfessor) {
+            setEditingProfessor(null);
+            setIsProfessorForm(true);
+            return;
+        }
         setIsProfessorForm((prev) => !prev);
     };
 
+    const handleEditProfessor = (professor: Professor) => {
+        setEditingProfessor(professor);
+        setIsProfessorForm(true);
+    };
+
+    const handleCloseForm = () => {
+        setEditingProfessor(null);
+        setIsProfessorForm(false);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deletingProfessor) return;
+        const target = deletingProfessor;
+        deleteProfessor(target.id, {
+            onSuccess: () => {
+                if (editingProfessor?.id === target.id) {
+                    handleCloseForm();
+                }
+                setDeletingProfessor(null);
+                toast.add({
+                    title: "Professor excluído",
+                    description: `O professor "${target.nome}" foi removido com sucesso.`,
+                    type: "success",
+                });
+            },
+            onError: (err) => {
+                setDeletingProfessor(null);
+                toast.add({
+                    title: "Erro ao excluir professor",
+                    description: extractApiErrorMessage(err, "Não foi possível excluir o professor."),
+                    type: "error",
+                });
+            },
+        });
+    };
+
     return (
-        <CrudLayout isFormOpen={canManageProfessors && isProfessorForm}>
-            <CrudTableCard
-                data={filteredProfessors}
-                totalCount={data?.length}
-                columns={columns}
-                isLoading={isPending}
-                error={error}
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Buscar professor"
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                actionLabel="Novo professor"
-                onAction={handleToggleForm}
-                actionDisabled={!canManageProfessors}
-                emptyState={{
-                    icon: <UserCheckIcon />,
-                    title: "Sem professores registrados",
-                    description: "Não foi possível encontrar registros de professor. Crie um ou reinicie a página.",
+        <>
+            <CrudLayout isFormOpen={canManageProfessors && isProfessorForm}>
+                <CrudTableCard
+                    data={filteredProfessors}
+                    totalCount={data?.length}
+                    columns={columns}
+                    isLoading={isPending}
+                    error={error}
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="Buscar professor"
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={handleClearFilters}
+                    actionLabel="Novo professor"
+                    onAction={handleNewAction}
+                    actionDisabled={!canManageProfessors}
+                    rowClassName={(professor) =>
+                        editingProfessor?.id === professor.id ? "bg-green-nassau/5" : undefined
+                    }
+                    rowActions={(professor) => (
+                        <CrudRowActions
+                            itemLabel={`professor ${professor.nome}`}
+                            canManage={canManageProfessors}
+                            onView={() => setViewingProfessor(professor)}
+                            onEdit={() => handleEditProfessor(professor)}
+                            onDelete={() => setDeletingProfessor(professor)}
+                        />
+                    )}
+                    emptyState={{
+                        icon: <UserCheckIcon />,
+                        title: "Sem professores registrados",
+                        description: "Não foi possível encontrar registros de professor. Crie um ou reinicie a página.",
+                    }}
+                    filteredEmptyState={{
+                        title: "Nenhum professor encontrado",
+                        description: "Tente ajustar o termo de busca.",
+                    }}
+                />
+
+                {canManageProfessors && (
+                    <ProfessorFormCard
+                        key={editingProfessor ? `edit-${editingProfessor.id}` : "create"}
+                        editingProfessor={editingProfessor}
+                        professors={data ?? []}
+                        onClose={handleCloseForm}
+                    />
+                )}
+            </CrudLayout>
+
+            <CrudDetailsDialog
+                open={Boolean(viewingProfessor)}
+                onOpenChange={(open) => {
+                    if (!open) setViewingProfessor(null);
                 }}
-                filteredEmptyState={{
-                    title: "Nenhum professor encontrado",
-                    description: "Tente ajustar o termo de busca.",
-                }}
+                title={viewingProfessor?.nome ?? "Detalhes do professor"}
+                description="Informações cadastrais do professor."
+                onEdit={
+                    canManageProfessors && viewingProfessor ? () => handleEditProfessor(viewingProfessor) : undefined
+                }
+                fields={
+                    viewingProfessor
+                        ? [
+                              { label: "Nome", value: viewingProfessor.nome },
+                              { label: "E-mail", value: viewingProfessor.email || "—" },
+                              {
+                                  label: "Conta vinculada",
+                                  value:
+                                      viewingProfessor.usuario !== null ? (
+                                          <Badge className="bg-green-nassau/65 px-3">Vinculada</Badge>
+                                      ) : (
+                                          "Sem vínculo"
+                                      ),
+                              },
+                          ]
+                        : []
+                }
             />
 
-            {canManageProfessors && (
-                <NewProfessorCard professors={data ?? []} onClose={() => setIsProfessorForm(false)} />
-            )}
-        </CrudLayout>
+            <CrudDeleteDialog
+                open={Boolean(deletingProfessor)}
+                onOpenChange={(open) => {
+                    if (!open) setDeletingProfessor(null);
+                }}
+                title="Excluir professor"
+                description={
+                    <>
+                        Tem certeza que deseja excluir o professor <strong>{deletingProfessor?.nome}</strong>? Essa ação
+                        não poderá ser desfeita.
+                    </>
+                }
+                isDeleting={isDeleting}
+                onConfirm={handleConfirmDelete}
+            />
+        </>
     );
 }
 
-function NewProfessorCard({ professors, onClose }: { professors: Professor[]; onClose: () => void }) {
+function ProfessorFormCard({
+    editingProfessor,
+    professors,
+    onClose,
+}: {
+    editingProfessor: Professor | null;
+    professors: Professor[];
+    onClose: () => void;
+}) {
+    const isEditing = Boolean(editingProfessor);
     const { data: users, isPending: isLoadingUsers } = useUsers(true);
-    const { mutate: createProfessor, isPending: isSaving } = useCreateProfessor();
+    const { mutate: createProfessor, isPending: isCreating } = useCreateProfessor();
+    const { mutate: updateProfessor, isPending: isUpdating } = useUpdateProfessor();
+    const isSaving = isCreating || isUpdating;
 
     const getUserEmail = (user: SystemUser) =>
         user.email ?? ("professor" in user ? user.professor?.email : undefined) ?? "";
 
     const availableProfessorUsers = useMemo(() => {
-        const linkedIds = new Set(professors.map((p) => p.usuario).filter((id): id is number => id !== null));
+        const linkedIds = new Set(
+            professors
+                .filter((p) => p.id !== editingProfessor?.id)
+                .map((p) => p.usuario)
+                .filter((id): id is number => id !== null)
+        );
         return (users ?? [])
             .filter((user) => user.tipo === "PROFESSOR" && !linkedIds.has(user.id))
             .sort((a, b) => (a.nome || getUserEmail(a)).localeCompare(b.nome || getUserEmail(b), "pt-BR"));
-    }, [users, professors]);
+    }, [users, professors, editingProfessor?.id]);
 
     const usersById = useMemo(
         () => new Map<number, SystemUser>(availableProfessorUsers.map((user) => [user.id, user])),
@@ -189,9 +337,11 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
         [availableProfessorUsers]
     );
 
+    const initialValues = useMemo(() => toFormValues(editingProfessor), [editingProfessor]);
+
     const form = useForm<ProfessorFormValues>({
         resolver: zodResolver(professorSchema),
-        defaultValues: DEFAULT_VALUES,
+        defaultValues: initialValues,
         mode: "onChange",
     });
 
@@ -200,70 +350,71 @@ function NewProfessorCard({ professors, onClose }: { professors: Professor[]; on
         onClose();
     };
 
+    const handleError = (err: unknown) => {
+        const fieldNames: (keyof ProfessorFormValues)[] = ["nome", "email", "usuario"];
+        if (applyApiFormErrors(err, form.setError, fieldNames)) {
+            return;
+        }
+
+        toast.add({
+            title: isEditing ? "Erro ao atualizar professor" : "Erro ao salvar professor",
+            description: extractApiErrorMessage(
+                err,
+                isEditing
+                    ? "Não foi possível atualizar o professor. Verifique os dados e tente novamente."
+                    : "Não foi possível cadastrar o professor. Verifique os dados e tente novamente."
+            ),
+            type: "error",
+        });
+    };
+
     const onSubmit = (values: ProfessorFormValues) => {
-        createProfessor(
-            {
-                nome: values.nome,
-                email: values.email || null,
-                usuario: values.usuario ?? null,
+        const payload = {
+            nome: values.nome,
+            email: values.email || null,
+            usuario: values.usuario ?? null,
+        };
+
+        if (editingProfessor) {
+            updateProfessor(
+                { id: editingProfessor.id, data: payload },
+                {
+                    onSuccess: (updated) => {
+                        toast.add({
+                            title: "Professor atualizado",
+                            description: `O professor "${updated.nome}" foi atualizado com sucesso.`,
+                            type: "success",
+                        });
+                        onClose();
+                    },
+                    onError: handleError,
+                }
+            );
+            return;
+        }
+
+        createProfessor(payload, {
+            onSuccess: (created) => {
+                toast.add({
+                    title: "Professor cadastrado",
+                    description: `O professor "${created.nome}" foi salvo com sucesso.`,
+                    type: "success",
+                });
+                form.reset(DEFAULT_VALUES);
+                onClose();
             },
-            {
-                onSuccess: (created) => {
-                    toast.add({
-                        title: "Professor cadastrado",
-                        description: `O professor "${created.nome}" foi salvo com sucesso.`,
-                        type: "success",
-                    });
-                    form.reset(DEFAULT_VALUES);
-                    onClose();
-                },
-                onError: (err) => {
-                    if (axios.isAxiosError(err) && err.response?.data && typeof err.response.data === "object") {
-                        const data = err.response.data as Record<string, string | string[]>;
-                        const fieldNames: (keyof ProfessorFormValues)[] = ["nome", "email", "usuario"];
-
-                        let hasFieldError = false;
-                        for (const field of fieldNames) {
-                            const rawError = data[field];
-                            if (rawError) {
-                                const message = Array.isArray(rawError) ? rawError[0] : rawError;
-                                form.setError(field, { message });
-                                hasFieldError = true;
-                            }
-                        }
-
-                        if (hasFieldError) return;
-
-                        const detail = data.detail ?? data.non_field_errors;
-                        if (detail) {
-                            const message = Array.isArray(detail) ? detail[0] : detail;
-                            toast.add({
-                                title: "Erro ao salvar professor",
-                                description: message,
-                                type: "error",
-                            });
-                            return;
-                        }
-                    }
-
-                    toast.add({
-                        title: "Erro ao salvar professor",
-                        description: "Não foi possível cadastrar o professor. Verifique os dados e tente novamente.",
-                        type: "error",
-                    });
-                },
-            }
-        );
+            onError: handleError,
+        });
     };
 
     return (
         <CrudFormCard
-            title="Novo professor"
-            description="Cadastre os dados do professor."
+            title={isEditing ? "Editar professor" : "Novo professor"}
+            description={isEditing ? "Atualize os dados do professor." : "Cadastre os dados do professor."}
             onSubmit={form.handleSubmit(onSubmit)}
             onCancel={handleCancel}
             isSubmitting={isSaving}
-            submitLabel="Salvar professor"
+            submitLabel={isEditing ? "Salvar alterações" : "Salvar professor"}
         >
             <InputText
                 name="nome"

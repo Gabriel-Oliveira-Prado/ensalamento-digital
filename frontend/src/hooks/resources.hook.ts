@@ -10,6 +10,11 @@ export interface Resource {
 
 export type CreateResourcePayload = Omit<Resource, "id">;
 
+export type UpdateResourcePayload = {
+    id: number;
+    data: Partial<CreateResourcePayload>;
+};
+
 export function useResources() {
     const access = useAuthStore((s) => s.access);
     const setResources = useResourcesStore((s) => s.setResources);
@@ -37,6 +42,37 @@ export function useCreateResource() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["resources"] });
+        },
+    });
+}
+
+export function useUpdateResource() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({ id, data }: UpdateResourcePayload) => {
+            const res = await api.patch<Resource>(`/ensalamento/recursos/${id}/`, data);
+            return res.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["resources"] });
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+            queryClient.invalidateQueries({ queryKey: ["subjects"] });
+        },
+    });
+}
+
+export function useDeleteResource() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/ensalamento/recursos/${id}/`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["resources"] });
+            queryClient.invalidateQueries({ queryKey: ["classrooms"] });
+            queryClient.invalidateQueries({ queryKey: ["subjects"] });
         },
     });
 }
